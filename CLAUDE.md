@@ -4,12 +4,16 @@ Go CLI that renders sandbox access manifests to the srt
 (anthropics/sandbox-runtime) settings JSON the kernel enforces. It also checks
 a committed settings file for drift and explains the effective policy a
 label launches under. `verify` runs every render and expansion layer in a
-repo through the same checks without writing; it is the gate CI runs. `run`
+repo through the same checks without writing; it is the gate a repo that
+commits settings runs in CI. `run`
 is the launcher: `~/code/bin/srt-run` (srtspec recipe) is a shim that execs
-it, so every sandboxed service and MCP server starts through this binary. The manifest schema lives in `kit/access`, apart
-from the binary. Why it exists: `why.md`. Flow and
-invariants: `architecture.md`. The full authoring guide is the "Declaring
-access" section of `docs/SANDBOXING.md`; the decision is docs/adr/0027.
+it, so every sandboxed service and MCP server starts through this binary. The
+manifest schema lives in `kit/access` of the `github.com/mad01/thismoon`
+module, which `go.mod` pins, so a schema change lands there first and reaches
+this repo as a version bump. Why it exists: `why.md`. Flow and invariants:
+`architecture.md`. The full authoring guide is the "Declaring access" section
+of thismoon's [`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md);
+the decision is [thismoon ADR-0027](https://github.com/mad01/thismoon/blob/main/docs/adr/0027-access-manifest-source-of-truth.md).
 
 ## Module layout
 
@@ -23,20 +27,24 @@ srtspec/
     layers/         the base + local + env merge run and explain share
     verify/         the repo-wide check: renders, orphans, launches and layers
     launch/         what run does: settings, label, merged copy, runtime, the exec
-  Makefile          part of module github.com/mad01/thismoon (no own go.mod)
+  recipes/srtspec/  the ralph recipe, the srt-run shim, the layer fixtures
+  docs/releasing.md how a release is cut and verified
+  Makefile          build, install and test; buildinfo.mk holds the ldflags
 ```
 
 ## Build / install / test
 
 ```bash
-make build    # ./srtspec (build metadata via ldflags, from ../../buildinfo.mk)
+make build    # ./srtspec (build metadata via ldflags, from buildinfo.mk)
 make install  # build + cp to ~/code/bin/srtspec + codesign
-make test     # go test ./...
+make test     # make test-recipes, then go test ./...
+make lint     # golangci-lint run ./...
 ```
 
-From the repo root, `make sandbox-settings` runs `generate` over the repo and
-the public example. `make sandbox-verify` runs `verify` over both; CI runs it
-and fails on any stale render, orphan, undeclared launch or narrowing layer.
+This repo ships no manifest or settings file of its own, so `srtspec verify .`
+here exits 1 because it finds nothing to check, and `make test-recipes` prints SKIP. The
+repos that do ship them, such as thismoon, run `generate` and `verify` over
+their own tree, `verify` as a CI gate.
 
 ## Commands
 
@@ -61,7 +69,7 @@ srtspec version [-o json]
   never count as repo layers.
 - `verify` checks a `<label>.local.json` against the `<label>.srt.json`
   beside it. When the repo ships only the layer (the base renders in another
-  repo, as dotfiles' `speak-web.local.json` does), it checks against an
+  repo), it checks against an
   empty base. Every rule holds except the one that catches an allow carving
   back a deny, and the ok line says so.
 - The undeclared-launch check reads shell, never prose. In recipe.toml
@@ -78,10 +86,10 @@ srtspec version [-o json]
   like orphans.
 - A registration in a Makefile that a `source = "make"` package runs, or
   behind a path built from `{{vars.*}}`, is out of the check's reach.
-- `srt-run` isn't a marker. This repo renders settings only from its own
+- `srt-run` isn't a marker. A repo renders settings only from its own
   manifests, so a wrapper whose settings it renders is backed already. An
-  MCP wrapper whose manifest the consuming repo owns (humanizer's,
-  present's) is outside what verify here can see.
+  MCP wrapper whose manifest another repo owns (humanizer's, present's) is
+  outside what verify can see there.
 - `run` and `explain` share `internal/layers`, so a rule change is one
   edit plus a case in `recipes/srtspec/testdata/srt-local`, which the launch
   and layers tests both run.
@@ -94,5 +102,20 @@ srtspec version [-o json]
   Exit codes follow the srt-run contract: 2 usage, 127 a missing srt or
   runtime, 1 a refused layer; `cli.ExitCode` maps them for main.
 - `check` compares by meaning, so a committed file that only differs in key
-  or list order passes. `verify` is the byte-level gate; `make
-  sandbox-settings` re-renders.
+  or list order passes. `verify` is the byte-level gate;
+  `generate` re-renders.
+- The item keys `packages.srtspec` and `builds.srtspec_chmod_srt_run` in the
+  recipe are an interface: service recipes in other repos name both in
+  `depends_on`. Renaming one breaks their `ralph up`.
+
+## Decision records
+
+The decisions behind srtspec govern several thismoon tools, so their records
+stay in thismoon. A code comment names one `thismoon ADR-NNNN`, and a doc links
+that text to the record on GitHub. A record about srtspec alone goes in
+`docs/adr/NNNN-slug.md` here.
+
+## See also
+
+- Recipe: `recipes/srtspec/CLAUDE.md`
+- Releases: `docs/releasing.md`

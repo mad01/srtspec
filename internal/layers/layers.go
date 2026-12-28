@@ -7,7 +7,7 @@
 // The expansion layer may only widen: add to allowedDomains, allowRead,
 // allowWrite, allowMachLookup and allowUnixSockets, and set
 // allowLocalBinding or enableWeakerNetworkIsolation to true. run refuses to
-// launch on anything else, and so does Resolve (docs/adr/0027).
+// launch on anything else, and so does Resolve (thismoon ADR-0027).
 package layers
 
 import (

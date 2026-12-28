@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mad01/thismoon/tools/srtspec/internal/verify"
+	"github.com/mad01/srtspec/internal/verify"
 )
 
 func verifyCmd() *cobra.Command {

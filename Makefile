@@ -2,10 +2,12 @@ BIN      ?= srtspec
 PREFIX   ?= $(HOME)/code/bin
 DEST     := $(PREFIX)/$(BIN)
 
-COMPONENT := srtspec
-include ../../buildinfo.mk
+include buildinfo.mk
 
-.PHONY: build install resign clean test tidy fmt lint
+# Shell tests for the recipe helpers.
+RECIPE_TESTS := $(wildcard recipes/*/*-test.sh)
+
+.PHONY: build install resign clean test test-recipes tidy fmt lint
 
 build:
 	go build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(BIN) ./cmd/srtspec
@@ -28,8 +30,11 @@ resign:
 		fi; \
 	fi
 
-test:
+test: test-recipes
 	go test ./...
+
+test-recipes:
+	@for t in $(RECIPE_TESTS); do bash "$$t" || exit 1; done
 
 tidy:
 	go mod tidy

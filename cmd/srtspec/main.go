@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mad01/thismoon/tools/srtspec/internal/cli"
+	"github.com/mad01/srtspec/internal/cli"
 )
 
 func main() {

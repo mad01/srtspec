@@ -1,0 +1,13 @@
+# Compiled binary (installed into ~/code/bin by `make install`).
+/srtspec
+
+# Local release build output.
+/dist/
+
+# editor / OS noise
+.DS_Store
+*.swp
+
+# local env
+.envrc
+.env

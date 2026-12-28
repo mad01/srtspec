@@ -10,8 +10,11 @@ srtspec/
     layers/             base + local + env merge for explain, with srt-run's refusal rules
     verify/             the repo-wide check behind verify: renders, orphans, launches, layers
     launch/             what run does: settings path, label, merged copy, runtime, the exec
-kit/access/             (shared) manifest model, strict parsing, validation, Render
+  recipes/srtspec/      the ralph recipe, the srt-run shim and the shared layer fixtures
 ```
+
+The manifest model, strict parsing, validation and `Render` come from
+`kit/access` in the `github.com/mad01/thismoon` module, a pinned dependency.
 
 ## Data flow
 
@@ -58,7 +61,7 @@ of every entry.
 ## Invariants
 
 - The manifest is the source of truth; a settings file in a recipe directory
-  is always a render (docs/adr/0027).
+  is always a render ([thismoon ADR-0027](https://github.com/mad01/thismoon/blob/main/docs/adr/0027-access-manifest-source-of-truth.md)).
 - Rendering is a pure function of the manifest: same input, same bytes.
 - `verify` passes on a tree `generate` just wrote and fails on any byte
   `generate` would rewrite.

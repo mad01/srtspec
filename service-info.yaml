@@ -8,4 +8,4 @@ spec:
   type: cli
   lifecycle: development
   owner: mad01
-  system: thismoon
+  system: srtspec
