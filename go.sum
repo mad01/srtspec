@@ -3,8 +3,8 @@ github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
-github.com/mad01/thismoon v0.0.0-20261224095952-3b4cc9a35917 h1:57GlgLvNjZExGenp5GIfXNSEPdyho0qAvUxtM/5gf0g=
-github.com/mad01/thismoon v0.0.0-20261224095952-3b4cc9a35917/go.mod h1:JuERfy0dNBIfCU1Kg4Sto6+dfvKIivXu0yXa7f0NB58=
+github.com/mad01/thismoon v0.1.0 h1:+vO5IYnkyonXLcQuq7bWt44EEPQNnVzVqGYqytQ8tTQ=
+github.com/mad01/thismoon v0.1.0/go.mod h1:6I2oHaULVCrepssrg4UNRyUb2CyduBMYHiF7hcZKaJc=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 h1:Jamvg5psRIccs7FGNTlIRMkT8wgtp5eCXdBlqhYGL6U=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/russross/blackfriday/v2 v2.1.0/go.mod h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM=
