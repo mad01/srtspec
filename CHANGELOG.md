@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mad01/srtspec/compare/v0.3.2...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* build, test and release from this repo ([#1](https://github.com/mad01/srtspec/issues/1)) ([bb517c6](https://github.com/mad01/srtspec/commit/bb517c67687dd38e29b3b892a0dbafc8be40590a))
+
 ## [0.3.2](https://github.com/mad01/thismoon/compare/srtspec/v0.3.1...srtspec/v0.3.2) (2026-12-18)
 
 
