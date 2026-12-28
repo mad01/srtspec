@@ -1,0 +1,20 @@
+# srtspec
+
+> srtspec turns a short YAML access manifest into the settings JSON that srt (anthropics/sandbox-runtime) enforces, checks committed settings for drift, and launches processes under srt with the machine's own layers merged in.
+
+srtspec is one Go module, `github.com/mad01/srtspec`, under the MIT license. It is a single CLI with no config file, no store and no server. The manifest schema comes from the `kit/access` package of `github.com/mad01/thismoon`. Releases target darwin/arm64 only. The CLI prints its agent-facing docs with `srtspec docs`.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/mad01/srtspec/main/README.md): what srtspec does, how to install it, the commands and the manifest
+- [Operating](https://raw.githubusercontent.com/mad01/srtspec/main/operating.md): how each command runs, the failure messages and what fixes them
+- [Why](https://raw.githubusercontent.com/mad01/srtspec/main/why.md): the problem with hand-written sandbox settings that srtspec solves
+- [Security](https://raw.githubusercontent.com/mad01/srtspec/main/SECURITY.md): what counts as a security issue and how to report one
+- [Changelog](https://raw.githubusercontent.com/mad01/srtspec/main/CHANGELOG.md): what changed in each release
+
+## Working on srtspec
+
+- [Architecture](https://raw.githubusercontent.com/mad01/srtspec/main/architecture.md): the packages, the data flow of each command and the invariants
+- [Releasing](https://raw.githubusercontent.com/mad01/srtspec/main/docs/releasing.md): how a release is cut, and how to verify a download with cosign
+- [Agent instructions](https://raw.githubusercontent.com/mad01/srtspec/main/CLAUDE.md): the rules and gotchas for a coding agent that changes this repo
+- [ralph recipe](https://raw.githubusercontent.com/mad01/srtspec/main/recipes/srtspec/CLAUDE.md): how a machine installs srtspec and the srt-run launcher through a ralph recipe source

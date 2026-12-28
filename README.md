@@ -12,9 +12,34 @@ explain the effective policy such a launch gets.
 make install   # builds ~/code/bin/srtspec and codesigns it
 ```
 
-On a fleet machine the `srtspec` recipe does this on `ralph up`.
+Building needs Go at the version in `go.mod`. `srtspec run` also needs srt
+itself (`npm:@anthropic-ai/sandbox-runtime`, installed with
+[mise](https://mise.jdx.dev)) and bun or node.
+
+On a machine managed by [ralph](https://github.com/mad01/ralph), the recipe in
+`recipes/srtspec/` builds and installs srtspec and links `~/code/bin/srt-run`.
+Load this repo as a remote recipe source named `srtspec`;
+[the recipe's `CLAUDE.md`](recipes/srtspec/CLAUDE.md) shows the stanza.
+
+Each [release](https://github.com/mad01/srtspec/releases) also carries a signed
+darwin/arm64 binary; [`docs/releasing.md`](docs/releasing.md) shows how to
+verify a download.
+
+### With mise
+
+[mise](https://mise.jdx.dev) installs the released binary, macOS arm64 only:
+
+```bash
+mise use -g github:mad01/srtspec
+```
+
+mise installs the binary and nothing else. `srtspec run` still needs srt and
+bun or node, as above, and the `srt-run` link comes from the recipe.
 
 ## Usage
+
+The paths below are from a repo that keeps its manifests in `services/` and
+`recipes/`, such as [thismoon](https://github.com/mad01/thismoon).
 
 ```bash
 srtspec render services/events/service-info.yaml        # JSON to stdout
@@ -45,5 +70,5 @@ spec:
 ```
 
 The full reference, including the fleet defaults and the machine-local
-expansion layer, is in the thismoon repo's docs/SANDBOXING.md under
-"Declaring access".
+expansion layer, is in thismoon's
+[`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md), under "Declaring access".

@@ -15,10 +15,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mad01/srtspec/internal/discover"
+	"github.com/mad01/srtspec/internal/drift"
+	"github.com/mad01/srtspec/internal/layers"
 	"github.com/mad01/thismoon/kit/access"
-	"github.com/mad01/thismoon/tools/srtspec/internal/discover"
-	"github.com/mad01/thismoon/tools/srtspec/internal/drift"
-	"github.com/mad01/thismoon/tools/srtspec/internal/layers"
 )
 
 // Result is one check: the file it looked at, what held when it passed, and
@@ -84,7 +84,7 @@ func Run(root, home string) ([]Result, error) {
 
 // launches fails every component whose recipe registers a t-man service
 // while its service-info.yaml declares no spec.access. An unsandboxed
-// process still declares one, as sandbox none with a reason (docs/adr/0027).
+// process still declares one, as sandbox none with a reason (thismoon ADR-0027).
 func launches(root string, targets []discover.Target) ([]Result, error) {
 	found, err := discover.Undeclared(root, targets)
 	if err != nil {

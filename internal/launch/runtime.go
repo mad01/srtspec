@@ -12,7 +12,7 @@ import (
 // the command for its whole life, hosting the proxies that enforce
 // allowedDomains, so the runtime's footprint is paid once per sandboxed
 // process: bun holds about 48 MB resident against node's 83 MB
-// (docs/adr/0028).
+// (thismoon ADR-0028).
 type runtime struct {
 	name string // bun or node
 	bun  string // the bun binary, when name is bun

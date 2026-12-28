@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mad01/thismoon/tools/srtspec/internal/launch"
+	"github.com/mad01/srtspec/internal/launch"
 )
 
 func runCmd() *cobra.Command {
