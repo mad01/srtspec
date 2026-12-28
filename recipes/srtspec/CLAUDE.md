@@ -95,5 +95,5 @@ the old identity no longer matches.
 ## See also
 
 - Source + module notes: the root `CLAUDE.md`
-- Authoring a manifest: thismoon's [`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md),
-  "Declaring access"
+- Authoring a manifest, and the expansion layer's rules:
+  [`docs/declaring-access.md`](../../docs/declaring-access.md)

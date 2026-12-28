@@ -69,6 +69,16 @@ spec:
     extra: {allowAppleEvents: true}  # raw srt settings, merged last
 ```
 
-The full reference, including the fleet defaults and the machine-local
-expansion layer, is in thismoon's
-[`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md), under "Declaring access".
+Every render starts from a fixed default: the home directory is closed to
+reads, only the temp directories are writable, and no external host is
+reachable. The manifest opens what the process needs. When one machine needs
+more, add it to `~/.config/srt/<label>.local.json` on that machine; the file
+may only widen the policy.
+
+[`docs/declaring-access.md`](docs/declaring-access.md) is the full reference:
+an example to follow by hand, every field, the defaults, each command with its
+output, and the machine-local layer.
+
+The wider pattern of running services under srt (why srt, sandboxing a launchd
+service, triaging denials, limits) is a separate guide in thismoon:
+[`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md).
