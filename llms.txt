@@ -7,6 +7,7 @@ srtspec is one Go module, `github.com/mad01/srtspec`, under the MIT license. It 
 ## Docs
 
 - [README](https://raw.githubusercontent.com/mad01/srtspec/main/README.md): what srtspec does, how to install it, the commands and the manifest
+- [Declaring access](https://raw.githubusercontent.com/mad01/srtspec/main/docs/declaring-access.md): the manifest fields, the default policy, the machine-local expansion layer, and each command with its output
 - [Operating](https://raw.githubusercontent.com/mad01/srtspec/main/operating.md): how each command runs, the failure messages and what fixes them
 - [Why](https://raw.githubusercontent.com/mad01/srtspec/main/why.md): the problem with hand-written sandbox settings that srtspec solves
 - [Security](https://raw.githubusercontent.com/mad01/srtspec/main/SECURITY.md): what counts as a security issue and how to report one

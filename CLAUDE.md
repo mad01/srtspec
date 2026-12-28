@@ -11,9 +11,10 @@ it, so every sandboxed service and MCP server starts through this binary. The
 manifest schema lives in `kit/access` of the `github.com/mad01/thismoon`
 module, which `go.mod` pins, so a schema change lands there first and reaches
 this repo as a version bump. Why it exists: `why.md`. Flow and invariants:
-`architecture.md`. The full authoring guide is the "Declaring access" section
-of thismoon's [`docs/SANDBOXING.md`](https://github.com/mad01/thismoon/blob/main/docs/SANDBOXING.md);
-the decision is [thismoon ADR-0027](https://github.com/mad01/thismoon/blob/main/docs/adr/0027-access-manifest-source-of-truth.md).
+`architecture.md`. The full authoring guide is
+[`docs/declaring-access.md`](docs/declaring-access.md); a change to a field, a
+default, a merge rule or a command's output updates it too. The decision
+is [thismoon ADR-0027](https://github.com/mad01/thismoon/blob/main/docs/adr/0027-access-manifest-source-of-truth.md).
 
 ## Module layout
 
@@ -28,6 +29,8 @@ srtspec/
     verify/         the repo-wide check: renders, orphans, launches and layers
     launch/         what run does: settings, label, merged copy, runtime, the exec
   recipes/srtspec/  the ralph recipe, the srt-run shim, the layer fixtures
+  docs/declaring-access.md
+                    the manifest, the defaults, the layers and the commands
   docs/releasing.md how a release is cut and verified
   Makefile          build, install and test; buildinfo.mk holds the ldflags
 ```
@@ -117,5 +120,6 @@ that text to the record on GitHub. A record about srtspec alone goes in
 
 ## See also
 
+- Authoring a manifest: `docs/declaring-access.md`
 - Recipe: `recipes/srtspec/CLAUDE.md`
 - Releases: `docs/releasing.md`
