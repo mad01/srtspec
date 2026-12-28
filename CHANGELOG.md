@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/mad01/srtspec/compare/v0.4.0...v0.4.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump github.com/mad01/thismoon ([#7](https://github.com/mad01/srtspec/issues/7)) ([af79b5c](https://github.com/mad01/srtspec/commit/af79b5cc0cb8f38b92b49990ed877cb2102b7ca8))
+
 ## [0.4.0](https://github.com/mad01/srtspec/compare/v0.3.2...v0.4.0) (2026-12-28)
 
 
