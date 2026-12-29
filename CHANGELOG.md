@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/mad01/srtspec/compare/v0.4.1...v0.5.0) (2026-12-29)
+
+
+### Features
+
+* add srtspec doctor and the configuration doc ([#9](https://github.com/mad01/srtspec/issues/9)) ([507f8f1](https://github.com/mad01/srtspec/commit/507f8f1be5b96cede6593cd131b33dd70e45568c))
+
 ## [0.4.1](https://github.com/mad01/srtspec/compare/v0.4.0...v0.4.1) (2026-12-28)
 
 
