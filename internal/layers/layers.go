@@ -73,9 +73,12 @@ var (
 	topKeys = []string{"network", "filesystem", "enableWeakerNetworkIsolation", "_comment"}
 )
 
+// Dir is where a machine keeps its settings files and expansion layers.
+func Dir(home string) string { return filepath.Join(home, ".config", "srt") }
+
 // Paths returns the settings file and the expansion layer for label.
 func Paths(home, label string) (base, local string) {
-	dir := filepath.Join(home, ".config", "srt")
+	dir := Dir(home)
 	return filepath.Join(dir, label+".json"), filepath.Join(dir, label+".local.json")
 }
 

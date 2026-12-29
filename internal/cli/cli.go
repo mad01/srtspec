@@ -1,8 +1,8 @@
 // Package cli wires the srtspec commands: render, check and generate turn
 // access manifests into srt settings files, verify checks a repo's rendered
 // files and expansion layers without writing, run launches a process under
-// srt with the machine-local layers merged in, and explain shows the policy
-// such a launch gets.
+// srt with the machine-local layers merged in, explain shows the policy such a
+// launch gets, and doctor checks that this machine can launch at all.
 package cli
 
 import (
@@ -42,6 +42,7 @@ func root() *cobra.Command {
 		verifyCmd(),
 		runCmd(),
 		explainCmd(),
+		doctorCmd(),
 	)
 	return c
 }

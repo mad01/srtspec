@@ -1,15 +1,31 @@
 # architecture srtspec
 
+## Overview
+
+srtspec is one Go binary with two jobs. In a repo it renders access manifests
+to the settings JSON srt (anthropics/sandbox-runtime) enforces, and checks
+that the committed files still match. On a machine it launches a process under
+srt with that machine's own layers merged in, and shows or checks what such a
+launch gets.
+
+There is no server and no background process. Every command reads files and
+exits, except run, which replaces itself with srt. The boundary is srt:
+srtspec decides what the policy says, and srt enforces it.
+
+## Structure
+
 ```
 srtspec/
   cmd/srtspec/          entrypoint
   internal/
-    cli/                cobra commands: render, check, generate, verify, run, explain, docs, version
+    cli/                cobra commands: render, check, generate, verify, run, explain,
+                        doctor, docs, version
     discover/           finds the manifests in a repo tree and the settings file each renders to
     drift/              compares a settings file to a render by meaning (canonical JSON + diff)
-    layers/             base + local + env merge for explain, with srt-run's refusal rules
+    layers/             the base + local + env merge run and explain share, with its refusal rules
     verify/             the repo-wide check behind verify: renders, orphans, launches, layers
-    launch/             what run does: settings path, label, merged copy, runtime, the exec
+    launch/             what run does: settings path, label, merged copy, runtime, the exec;
+                        and the read-only checks doctor runs
   recipes/srtspec/      the ralph recipe, the srt-run shim and the shared layer fixtures
 ```
 
@@ -58,6 +74,44 @@ explain: `layers.Resolve` reads `~/.config/srt/<label>.json`, checks and adds
 `<label>.local.json`, then adds `SRT_RUN_ALLOW_DOMAINS`, recording the layer
 of every entry.
 
+doctor: `launch.CheckSrt` and `launch.CheckRuntime` run the lookups
+`launch.Plan` runs. Each label in `~/.config/srt` goes through
+`layers.Resolve`, or `layers.CheckLocal` on an empty base when only a layer is
+installed. `launch.CheckMergedDir` tests that the merged copy could be written,
+and `layers.Hosts` reads `SRT_RUN_ALLOW_DOMAINS`. It writes nothing.
+
+## Storage
+
+srtspec keeps no store. These are the files it touches:
+
+- `recipes/<dir>/<label>.srt.json` in a repo: written by generate, only when
+  the bytes change. `render -o` writes the one file it is given.
+- `~/.config/srt/<label>.json` and `<label>.local.json`: read by run, explain
+  and doctor, never written. Something else installs them.
+- `~/.config/srt/merged/<label>.json`: written by run when a layer or
+  `SRT_RUN_ALLOW_DOMAINS` adds something, mode 600 in a directory of mode 700.
+  Each such launch replaces it.
+
+run also creates the `TMPDIR` it was given when that directory is missing.
+
+## Interfaces
+
+The commands are `render`, `check`, `generate`, `verify`, `run`, `explain`,
+`doctor`, `docs` and `version`. `check`, `verify` and `doctor` exit 1 on a
+finding. run exits 1 for a refused launch, 2 for wrong usage and 127 for a
+missing srt or runtime; after that the exit code is srt's.
+
+Manifests come in as `spec.access` in a service-info.yaml, or as an
+access.yaml, and srt's settings JSON goes out. The manifest schema is
+`kit/access` in thismoon.
+
+Services start through `~/code/bin/srt-run`, a shim that execs `srtspec run`.
+The confined process gets `SRT_RUN=<label>` and `CLAUDE_CODE_TMPDIR` in its
+environment.
+
+There is no config file, web page or MCP server. [`config.md`](config.md)
+covers the environment variables.
+
 ## Invariants
 
 - The manifest is the source of truth; a settings file in a recipe directory
@@ -68,3 +122,5 @@ of every entry.
 - run and explain share `layers`: what explain shows is what run hands
   srt, and `recipes/srtspec/testdata/srt-local` holds the cases the launch
   and layers tests both run.
+- doctor calls the code run calls for srt, the runtime and the layers, so the
+  two agree on what stops a launch.
