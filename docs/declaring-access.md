@@ -18,7 +18,7 @@ The label is the process's name in all three.
 - [Try it](#try-it): one example from manifest to running process
 - [The manifest](#the-manifest): where it goes and every field
 - [The fleet default](#the-fleet-default): what every render holds
-- [The commands](#the-commands): render, check, generate, verify, run, explain
+- [The commands](#the-commands): render, check, generate, verify, run, explain, doctor
 - [The machine-local expansion layer](#the-machine-local-expansion-layer)
 - [srt keys](#srt-keys): how to read a render
 - [When something is refused](#when-something-is-refused)
@@ -428,10 +428,29 @@ network.deniedDomains      (empty)                    base
 ```
 
 When the settings file is missing or a layer would be refused, explain prints
-the reason and exits 1. It does not check that srt or bun is installed.
+the reason and exits 1. It does not check that srt or bun is installed;
+[doctor](#doctor) does.
 
 A service often starts with its own environment. Set `SRT_RUN_ALLOW_DOMAINS`
 to the service's value to see what the service gets.
+
+### doctor
+
+`srtspec doctor` checks that this machine can launch, without launching or
+writing anything. It looks for srt and its runtime the way `run` does, then
+checks every settings file and layer in `~/.config/srt`.
+
+```text
+ok srt-found
+ok runtime-found
+ok settings-dir
+ok settings-launchable
+ok merged-dir
+ok allow-domains
+all checks passed; for semantics and gotchas run 'srtspec docs'
+```
+
+A check that finds a problem prints `FAIL` with the cause, and doctor exits 1.
 
 ## The machine-local expansion layer
 
@@ -511,7 +530,8 @@ and `~/code/**/.env` in `denyRead`, the `.env` files stay closed.
 
 ## When something is refused
 
-Work through these in order:
+Work through these in order. When nothing starts at all, run `srtspec doctor`
+first.
 
 1. **Look at the policy.** `srtspec explain <label>` either lists what the
    process may reach or says why it can't start.

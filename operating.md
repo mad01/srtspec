@@ -31,6 +31,8 @@ files and exits, except run, which ends by replacing itself with srt:
 - `{{.Bin}} explain <label>` reads `~/.config/srt/<label>.json`, then
   `~/.config/srt/<label>.local.json`, then SRT_RUN_ALLOW_DOMAINS, and prints
   each effective entry with the layer it came from.
+- `{{.Bin}} doctor` checks what run needs on this machine, one line per
+  check, and exits 1 when any fails. It never writes and never starts srt.
 
 ## failure modes
 
@@ -57,6 +59,21 @@ that "drifted" or "does not exist" wants `generate`. One that "matches in
 meaning but not in layout" was hand-edited, so generate again. A layer that
 "srt-run would refuse" must only widen.
 
+"FAIL" lines from doctor name what would stop a launch:
+
+- srt-found, runtime-found: srt, or the bun or node that runs it, is not
+  where run looks. Install it with mise.
+- settings-dir: `~/.config/srt` is missing or unreadable.
+- settings-launchable: one line per label run would refuse, for a file that
+  is not a JSON object, a link to nothing, a label that is not a bare word,
+  or a layer that does more than widen.
+- merged-dir: `~/.config/srt/merged` can't be created or is not yours, so a
+  label with a layer or an extra host can't launch.
+- allow-domains: SRT_RUN_ALLOW_DOMAINS in this shell holds a bare `*`.
+
+doctor sees the environment of the shell it runs in. A service that sets its
+own PATH or SRT_RUN_ variables can still differ.
+
 run says "may only widen the policy; refusing to launch": the process did
 not start, and the lines under it name each problem with
 `~/.config/srt/<label>.local.json`. Exit 1. "srt not found on PATH", "no bun
@@ -78,7 +95,8 @@ read at spawn time; after changing one, restart the process it confines.
 
 ## first moves
 
-1. `{{.Bin}} explain <label>` to see what a sandboxed process may reach
-2. `{{.Bin}} run ~/.config/srt/<label>.json <command>` to probe a process by hand
-3. `{{.Bin}} check <manifest> <settings.json>` before editing either
-4. `{{.Bin}} docs` for this page
+1. `{{.Bin}} doctor` to see whether this machine can launch at all
+2. `{{.Bin}} explain <label>` to see what a sandboxed process may reach
+3. `{{.Bin}} run ~/.config/srt/<label>.json <command>` to probe a process by hand
+4. `{{.Bin}} check <manifest> <settings.json>` before editing either
+5. `{{.Bin}} docs` for this page

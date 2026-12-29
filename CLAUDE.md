@@ -27,7 +27,8 @@ srtspec/
     drift/          canonical JSON and the drift diff
     layers/         the base + local + env merge run and explain share
     verify/         the repo-wide check: renders, orphans, launches and layers
-    launch/         what run does: settings, label, merged copy, runtime, the exec
+    launch/         what run does: settings, label, merged copy, runtime, the exec;
+                    check.go holds the read-only checks doctor runs
   recipes/srtspec/  the ralph recipe, the srt-run shim, the layer fixtures
   docs/declaring-access.md
                     the manifest, the defaults, the layers and the commands
@@ -58,6 +59,7 @@ srtspec generate [root]                    # every manifest -> recipes/<dir>/<la
 srtspec verify [root]                      # exit 1 + one FAIL line per stale render, orphan, undeclared launch or narrowing layer
 srtspec run <settings> [--] <cmd> [args]   # merge ~/.config/srt/<label>.local.json + SRT_RUN_ALLOW_DOMAINS, exec srt
 srtspec explain <label>                    # ~/.config/srt/<label>{,.local}.json + SRT_RUN_ALLOW_DOMAINS
+srtspec doctor                             # exit 1 + one FAIL line per thing that would stop run on this machine
 srtspec docs
 srtspec version [-o json]
 ```
@@ -100,6 +102,10 @@ srtspec version [-o json]
   the srt-run shim stays a one-line exec. Tests go through `launch.Plan`,
   which returns the exec (path, argv, env) without performing it; only
   `mise which srt` runs as a subprocess, against a stand-in in the tests.
+- `doctor` only reads, and it reuses the launch code: `launch.CheckSrt` and
+  `launch.CheckRuntime` call the lookups `Plan` calls, and each label goes
+  through `layers.Resolve`. A new way for `run` to refuse belongs in those
+  packages, so doctor sees it too.
 - `run` has `DisableFlagParsing`, so the confined command's own flags pass
   through untouched; `--` after the settings file is accepted and dropped.
   Exit codes follow the srt-run contract: 2 usage, 127 a missing srt or
@@ -121,5 +127,6 @@ that text to the record on GitHub. A record about srtspec alone goes in
 ## See also
 
 - Authoring a manifest: `docs/declaring-access.md`
+- Files and environment variables a launch reads: `config.md`
 - Recipe: `recipes/srtspec/CLAUDE.md`
 - Releases: `docs/releasing.md`

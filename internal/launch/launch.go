@@ -94,17 +94,10 @@ func Plan(in Input) (Command, error) {
 	if err != nil {
 		return Command{}, err
 	}
-	env := maps.Clone(in.Env)
-	if env == nil {
-		env = map[string]string{}
-	}
-	env["PATH"] = searchPath(in.Home, env["PATH"])
-	srt, ok := lookPath("srt", env["PATH"])
-	if !ok {
-		return Command{}, missing(
-			"srt not found on PATH (expected the mise shim at %s; install npm:@anthropic-ai/sandbox-runtime with mise)",
-			filepath.Join(in.Home, shimsDir, "srt"),
-		)
+	env := launchEnv(in.Home, in.Env)
+	srt, err := findSrt(in.Home, env)
+	if err != nil {
+		return Command{}, err
 	}
 	rt, err := pickRuntime(in.Home, env, srt, label)
 	if err != nil {
@@ -176,6 +169,29 @@ func label(override, settings string) (string, error) {
 	return l, nil
 }
 
+// launchEnv is the caller's environment with the PATH a launch searches. The
+// caller's map is not modified.
+func launchEnv(home string, caller map[string]string) map[string]string {
+	env := maps.Clone(caller)
+	if env == nil {
+		env = map[string]string{}
+	}
+	env["PATH"] = searchPath(home, env["PATH"])
+	return env
+}
+
+// findSrt finds srt on the PATH of env, which launchEnv built.
+func findSrt(home string, env map[string]string) (string, error) {
+	srt, ok := lookPath("srt", env["PATH"])
+	if !ok {
+		return "", missing(
+			"srt not found on PATH (expected the mise shim at %s; install npm:@anthropic-ai/sandbox-runtime with mise)",
+			filepath.Join(home, shimsDir, "srt"),
+		)
+	}
+	return srt, nil
+}
+
 // searchPath puts the mise shims first, then the system dirs, then whatever
 // the caller had: a launchd agent or an env -i wrapper carries no login PATH.
 func searchPath(home, caller string) string {
@@ -210,7 +226,7 @@ func executable(path string) bool {
 // ~/.config/srt/merged/<label>.json (mode 600, written beside and renamed,
 // so two launches of one label never read a half-written file).
 func mergeLayers(in Input, settings, label string, env map[string]string) (string, error) {
-	layerPath := filepath.Join(in.Home, ".config", "srt", label+".local.json")
+	_, layerPath := layers.Paths(in.Home, label)
 	_, statErr := os.Stat(layerPath)
 	hasLayer := statErr == nil
 	hostsVar := env["SRT_RUN_ALLOW_DOMAINS"]
@@ -250,7 +266,7 @@ func mergeLayers(in Input, settings, label string, env map[string]string) (strin
 			err,
 		)
 	}
-	dir := filepath.Join(in.Home, ".config", "srt", "merged")
+	dir := mergedDir(in.Home)
 	out := filepath.Join(dir, label+".json")
 	if err := writeMerged(dir, out, label, data); err != nil {
 		return "", refuse(
@@ -269,6 +285,9 @@ func mergeLayers(in Input, settings, label string, env map[string]string) (strin
 	}
 	return out, nil
 }
+
+// mergedDir holds the merged copies srt reads.
+func mergedDir(home string) string { return filepath.Join(layers.Dir(home), "merged") }
 
 func writeMerged(dir, out, label string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {

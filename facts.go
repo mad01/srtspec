@@ -7,8 +7,9 @@ import "github.com/mad01/thismoon/kit/agentdoc"
 // settings files and exits.
 func Facts() agentdoc.Facts {
 	return agentdoc.Facts{
-		Name:    "srtspec",
-		Bin:     "srtspec",
-		Purpose: "renders sandbox access manifests to srt settings and explains the effective policy",
+		Name:      "srtspec",
+		Bin:       "srtspec",
+		Purpose:   "renders sandbox access manifests to srt settings and explains the effective policy",
+		HasDoctor: true,
 	}
 }

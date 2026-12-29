@@ -32,3 +32,19 @@ No serve process, no store, no MCP server: every command reads files and
 exits, and run ends by becoming srt. Rendering is deterministic so CI can
 diff it. run and explain share one merge and run the same fixtures, so
 explain cannot promise a policy the launcher would refuse.
+
+## Non-goals
+
+srtspec is not a sandbox. srt and the kernel do the confining; srtspec writes
+the policy, checks it and hands it over.
+
+- It doesn't supervise. run ends by becoming srt, so restarts, logs and
+  schedules belong to whatever started it.
+- It doesn't watch for denials. It tags each process with `SRT_RUN=<label>`
+  so another tool can tell them apart.
+- It doesn't install anything on a machine: not srt, not a runtime, not the
+  settings files. doctor reports what is missing and repairs nothing.
+- It doesn't let a machine narrow a policy. A local layer only widens, and a
+  tighter policy is a change to the manifest.
+- It doesn't render for other sandboxes. A manifest can say `seatbelt` or
+  `none` with a reason, and srtspec renders nothing for it.
