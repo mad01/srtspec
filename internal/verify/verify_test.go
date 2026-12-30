@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mad01/thismoon/kit/access"
+	"github.com/mad01/moon-kit/access"
 )
 
 // tree writes files (path -> content) under a fresh root; a path ending in /

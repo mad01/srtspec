@@ -23,7 +23,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mad01/thismoon/kit/access"
+	"github.com/mad01/moon-kit/access"
 )
 
 // componentGlobs are the service-info.yaml locations, relative to the root.

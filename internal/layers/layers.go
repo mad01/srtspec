@@ -20,7 +20,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mad01/thismoon/kit/access"
+	"github.com/mad01/moon-kit/access"
 )
 
 // Layer names where an effective setting came from.

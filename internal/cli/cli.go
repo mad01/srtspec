@@ -14,13 +14,13 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/mad01/moon-kit/access"
+	"github.com/mad01/moon-kit/agentdoc/agentcli"
+	"github.com/mad01/moon-kit/buildinfo"
 	"github.com/mad01/srtspec"
 	"github.com/mad01/srtspec/internal/discover"
 	"github.com/mad01/srtspec/internal/drift"
 	"github.com/mad01/srtspec/internal/layers"
-	"github.com/mad01/thismoon/buildinfo"
-	"github.com/mad01/thismoon/kit/access"
-	"github.com/mad01/thismoon/kit/agentdoc/agentcli"
 )
 
 func Execute() error { return root().Execute() }

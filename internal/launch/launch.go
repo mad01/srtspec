@@ -20,8 +20,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mad01/moon-kit/access"
 	"github.com/mad01/srtspec/internal/layers"
-	"github.com/mad01/thismoon/kit/access"
 )
 
 // ExitError is a launch failure with the exit status the srt-run contract

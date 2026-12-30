@@ -47,7 +47,7 @@ Each release carries:
   signed with the workflow's GitHub OpenID Connect (OIDC) identity.
 
 The build sets the four variables of the
-`github.com/mad01/thismoon/buildinfo` package, the same ones `buildinfo.mk`
+`github.com/mad01/moon-kit/buildinfo` package, the same ones `buildinfo.mk`
 sets for a local build, with release values:
 
 | Variable | Release build |
