@@ -181,8 +181,8 @@ error. [srt keys](#srt-keys) lists the useful ones.
 ## The fleet default
 
 Every render starts from the same settings, whatever the manifest says. This
-default is built into the `kit/access` package of
-[`github.com/mad01/thismoon`](https://github.com/mad01/thismoon/tree/main/kit/access),
+default is built into the `access` package of
+[`github.com/mad01/moon-kit`](https://github.com/mad01/moon-kit/tree/main/access),
 at the version `go.mod` pins. No config file changes it.
 
 | Setting | Default |

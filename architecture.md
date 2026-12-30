@@ -30,7 +30,7 @@ srtspec/
 ```
 
 The manifest model, strict parsing, validation and `Render` come from
-`kit/access` in the `github.com/mad01/thismoon` module, a pinned dependency.
+`access` in the `github.com/mad01/moon-kit` module, a pinned dependency.
 
 ## Data flow
 
@@ -103,7 +103,7 @@ missing srt or runtime; after that the exit code is srt's.
 
 Manifests come in as `spec.access` in a service-info.yaml, or as an
 access.yaml, and srt's settings JSON goes out. The manifest schema is
-`kit/access` in thismoon.
+`access` in moon-kit.
 
 Services start through `~/code/bin/srt-run`, a shim that execs `srtspec run`.
 The confined process gets `SRT_RUN=<label>` and `CLAUDE_CODE_TMPDIR` in its

@@ -8,7 +8,7 @@ repo through the same checks without writing; it is the gate a repo that
 commits settings runs in CI. `run`
 is the launcher: `~/code/bin/srt-run` (srtspec recipe) is a shim that execs
 it, so every sandboxed service and MCP server starts through this binary. The
-manifest schema lives in `kit/access` of the `github.com/mad01/thismoon`
+manifest schema lives in the `access` package of the `github.com/mad01/moon-kit`
 module, which `go.mod` pins, so a schema change lands there first and reaches
 this repo as a version bump. Why it exists: `why.md`. Flow and invariants:
 `architecture.md`. The full authoring guide is

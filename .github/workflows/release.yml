@@ -120,7 +120,7 @@ jobs:
       - name: Build the tarball
         run: |
           short_sha=$(git rev-parse --short HEAD)
-          buildinfo="github.com/mad01/thismoon/buildinfo"
+          buildinfo="github.com/mad01/moon-kit/buildinfo"
           ldflags="-X ${buildinfo}.Version=${TAG}-${short_sha}"
           ldflags="$ldflags -X ${buildinfo}.Commit=$(git rev-parse HEAD)"
           ldflags="$ldflags -X ${buildinfo}.Tag=${TAG}"

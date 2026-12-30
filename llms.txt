@@ -2,7 +2,7 @@
 
 > srtspec turns a short YAML access manifest into the settings JSON that srt (anthropics/sandbox-runtime) enforces, checks committed settings for drift, and launches processes under srt with the machine's own layers merged in.
 
-srtspec is one Go module, `github.com/mad01/srtspec`, under the MIT license. It is a single CLI with no config file, no store and no server. The manifest schema comes from the `kit/access` package of `github.com/mad01/thismoon`. Releases target darwin/arm64 only. The CLI prints its agent-facing docs with `srtspec docs`.
+srtspec is one Go module, `github.com/mad01/srtspec`, under the MIT license. It is a single CLI with no config file, no store and no server. The manifest schema comes from the `access` package of `github.com/mad01/moon-kit`. Releases target darwin/arm64 only. The CLI prints its agent-facing docs with `srtspec docs`.
 
 ## Docs
 

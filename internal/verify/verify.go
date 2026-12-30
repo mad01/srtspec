@@ -15,10 +15,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mad01/moon-kit/access"
 	"github.com/mad01/srtspec/internal/discover"
 	"github.com/mad01/srtspec/internal/drift"
 	"github.com/mad01/srtspec/internal/layers"
-	"github.com/mad01/thismoon/kit/access"
 )
 
 // Result is one check: the file it looked at, what held when it passed, and

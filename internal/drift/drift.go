@@ -11,7 +11,7 @@ import (
 
 	"github.com/pmezard/go-difflib/difflib"
 
-	"github.com/mad01/thismoon/kit/access"
+	"github.com/mad01/moon-kit/access"
 )
 
 // Canonical re-encodes a settings file in the fleet's canonical form with
