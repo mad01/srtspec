@@ -1,5 +1,7 @@
 # srtspec
 
+![srtspec: sandbox settings from one access manifest. A pixel art bucket sits in a sandbox with a checked page.](docs/banner.png)
+
 Render sandbox access manifests to srt (anthropics/sandbox-runtime) settings
 JSON and check committed settings for drift. Verify a whole repo's renders
 and expansion layers the way CI does, launch a process under srt with the
