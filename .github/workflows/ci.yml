@@ -28,6 +28,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # The observe helper is JavaScript, and its tests fail in CI without a
+      # runtime to run it on.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.15.0

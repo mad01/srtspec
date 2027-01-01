@@ -18,8 +18,9 @@ The label is the process's name in all three.
 - [Try it](#try-it): one example from manifest to running process
 - [The manifest](#the-manifest): where it goes and every field
 - [The fleet default](#the-fleet-default): what every render holds
-- [The commands](#the-commands): render, check, generate, verify, run, explain, doctor
+- [The commands](#the-commands): render, check, generate, verify, run, observe, audit, explain, doctor
 - [The machine-local expansion layer](#the-machine-local-expansion-layer)
+- [Observe before you confine](#observe-before-you-confine): find what a policy is missing in one pass
 - [srt keys](#srt-keys): how to read a render
 - [When something is refused](#when-something-is-refused)
 
@@ -396,6 +397,93 @@ srtspec stops before srt starts with one of these exit codes:
 | 2 | Wrong usage: no command, a bad label, an unknown runtime. |
 | 127 | srt or its runtime is not installed. |
 
+### observe
+
+`srtspec observe <settings-file> [--] <command> [args...]` takes the same
+arguments as `run` and merges the same layers, but the command is **not
+confined**. It reads, writes and connects as you. srtspec logs each access the
+policy would have denied.
+
+```sh
+srtspec observe ~/.config/srt/notes-demo.json -- curl -sS -o /dev/null https://example.com
+```
+
+```text
+srt-run: notes-demo runtime bun observe: NOT confined, would-be denials go to /Users/you/.local/state/srtspec/observe/notes-demo.jsonl
+```
+
+That includes a connection to a name that resolves to loopback, link-local,
+another address of this machine or a denied IP address. `run` refuses it even
+when the name is on the allow list. observe lets it through and logs it.
+
+The command keeps its input and output, and its exit status is passed on.
+observe works on macOS only, and takes about 2 seconds longer than `run` to
+start and to stop. It reads the same variables and uses the same exit codes as
+`run`, and it refuses the same layers. No variable or setting turns it on, so a
+process started with `run` is always confined.
+
+observe reads the kernel's reports from the system's log stream. When that
+stream doesn't start, observe exits 1 without running the command. When it ends
+later, the command keeps running and observe warns that kernel denials are no
+longer recorded.
+
+Stop an observed process with Ctrl-C or SIGTERM. SIGKILL on observe leaves the
+command running, unconfined and with nothing logged.
+
+[Observe before you confine](#observe-before-you-confine) shows how to use it on
+a manifest.
+
+### audit
+
+`srtspec audit <label>` groups the log that observe wrote for a label. Each row
+is something `run` would have denied under the settings observe used.
+
+```sh
+srtspec audit notes-demo
+```
+
+```text
+COUNT  SRC     PROC  OP            TARGET
+1      kernel  bash  sysctl-read   kern.iossupportversion
+1      kernel  curl  mach-lookup   com.apple.SystemConfiguration.configd
+1      kernel  curl  mach-lookup   com.apple.cfprefsd.agent
+1      kernel  curl  mach-lookup   com.apple.cfprefsd.daemon
+1      kernel  curl  mach-lookup   com.apple.diagnosticd
+1      kernel  curl  sysctl-read   kern.iossupportversion
+1      kernel  env   sysctl-read   kern.iossupportversion
+1      proxy   -     network-host  example.com:443
+```
+
+`SRC` is `kernel` for a file, a system service or a socket, and `proxy` for a
+host. The proxy doesn't know which process asked. The `bash` and `env` rows
+come from the launch itself. With `-o json` you get the same rows as
+a JSON array. A format other than `text` or `json` is wrong usage, exit 2.
+
+`network-host` means the host is denied or off the allow list. `network-address`
+means `run` refuses the address the name resolves to, with the reason in
+`TARGET`. The host here is also off the allow list, so it has both rows:
+
+```text
+1      proxy   -     network-address  localtest.me:80 (resolved to a loopback address)
+1      proxy   -     network-host     localtest.me:80
+```
+
+Adding the name to `egress` removes only the `network-host` row. To let `run`
+reach the address as well, put the address itself on the allow list, with the
+port: `127.0.0.1:80`. That entry also covers a process that connects to the
+address by number.
+
+A `network-blocked` row is rare. It means that observe blocked the connection
+itself, for example because the name's address changed between two lookups.
+
+`warning: incomplete log` on stderr means that at least one run lost the log
+stream before it ended. Its later denials are missing, so delete the log and
+observe again.
+
+Each observed run adds to the log, so a row can be older than your last policy
+change. Delete `~/.local/state/srtspec/observe/<label>.jsonl` to start over.
+When there is no log, audit exits 1.
+
 ### explain
 
 `srtspec explain <label>` shows the policy a launch would get, without
@@ -443,6 +531,7 @@ checks every settings file and layer in `~/.config/srt`.
 ```text
 ok srt-found
 ok runtime-found
+ok srt-library
 ok settings-dir
 ok settings-launchable
 ok merged-dir
@@ -451,6 +540,9 @@ all checks passed; for semantics and gotchas run 'srtspec docs'
 ```
 
 A check that finds a problem prints `FAIL` with the cause, and doctor exits 1.
+Only `observe` needs `srt-library`. Without it the line reads
+`ok srt-library (skipped: observe is unavailable, run is not affected: ...)` with
+the cause at the end, and doctor still exits 0.
 
 ## The machine-local expansion layer
 
@@ -505,6 +597,98 @@ srt reads settings when the process starts. After you edit a layer, restart
 the process. After you edit a manifest, run `srtspec generate` and then
 restart.
 
+## Observe before you confine
+
+Under `run`, a process often stops at its first denial, and you don't see what
+it would have needed next. Observe it first to see its needs in one pass.
+
+**An observed process is not confined.** The policy is only reported on, so
+observe a program you would also run without a sandbox.
+
+The example goes on with `notes-demo`, which now also has to read
+`~/lists-demo`:
+
+```sh
+mkdir -p ~/lists-demo
+echo "water the plants" > ~/lists-demo/week.md
+```
+
+1. Delete the old log, so that the audit holds only this policy:
+
+   ```sh
+   rm -f ~/.local/state/srtspec/observe/notes-demo.jsonl
+   ```
+
+2. Observe the process under the settings you have:
+
+   ```sh
+   srtspec observe ~/.config/srt/notes-demo.json -- cat ~/lists-demo/week.md
+   ```
+
+3. Use the process the way it is used for real, then stop it. Only what it did
+   while you watched is in the log. `cat` is done at once; for a server, call
+   every feature you rely on.
+
+4. Read the audit:
+
+   ```sh
+   srtspec audit notes-demo
+   ```
+
+   ```text
+   COUNT  SRC     PROC  OP              TARGET
+   1      kernel  bash  sysctl-read     kern.iossupportversion
+   1      kernel  cat   file-read-data  ~/lists-demo/week.md
+   1      kernel  cat   sysctl-read     kern.iossupportversion
+   1      kernel  env   sysctl-read     kern.iossupportversion
+   ```
+
+5. Add to the manifest only what you can explain. Here that is the read of
+   `~/lists-demo`. Every command logs the `sysctl-read` rows, and `cat` works
+   under `run` without them. In `services/notes-demo/service-info.yaml`:
+
+   ```yaml
+   reads: [~/code, workdir, ~/lists-demo]
+   ```
+
+   Leave out a row you can't explain, and find out what it is for. The log shows
+   what the process did, not what it should be allowed to do.
+
+6. Render the manifest and run the process confined:
+
+   ```sh
+   srtspec generate .
+   srtspec run ~/.config/srt/notes-demo.json -- cat ~/lists-demo/week.md
+   ```
+
+   ```text
+   wrote   recipes/notes-demo/notes-demo.srt.json (from services/notes-demo/service-info.yaml)
+   srt-run: notes-demo runtime bun
+   water the plants
+   ```
+
+If something still fails, go back to step 1 with the new settings. When you are
+done, delete `~/lists-demo` and the log.
+
+Read the rows with these limits in mind:
+
+- `OP` can understate the need. A process that reads a file can show up with
+  only `file-read-metadata`.
+- `COUNT` is a minimum on a `kernel` row, because the system log folds repeated
+  reports together.
+- A program that ignores srt's proxy shows up as `network-outbound`, with a port
+  but no host name.
+- After a `network-blocked` row the process may have stopped early. What it
+  would have needed next is then not in the log, so observe again.
+- Once a name has a `network-address` row, its address and port stay open until
+  observe exits. A later connection to that address by number, on that port, gets
+  no `network-host` row. The entry that fixes the `network-address` row covers it.
+- While that address is open, another name that resolves to it and to a public
+  address may be connected to the open one. `run` would use only the public
+  address, and no row shows the difference.
+- observe is not tested on a service that launchd starts. Observe the service's
+  command from a shell instead.
+
 ## srt keys
 
 These are the keys a render or `extra` most often holds. srt has more; its own
@@ -541,6 +725,9 @@ first.
    ```sh
    srtspec run ~/.config/srt/notes-demo.json -- ls ~/notes-demo
    ```
+
+   To see every denial at once, [observe the process](#observe-before-you-confine)
+   instead. It then runs without confinement.
 
 3. **Pick the layer to change.** Every machine needs it: edit the manifest and
    run `srtspec generate`. Only this one does: edit

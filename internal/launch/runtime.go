@@ -19,6 +19,16 @@ type runtime struct {
 	cli  string // srt's dist/cli.js, when name is bun: the npm bin wrapper would exec node
 }
 
+// script is the start of an argv that runs a JavaScript file with program,
+// the bun or node binary. The flags keep bun off .env, bunfig.toml and the
+// package registry.
+func (rt runtime) script(program, file string) []string {
+	if rt.name == "bun" {
+		return []string{program, "--no-env-file", "--config=/dev/null", "--no-install", file}
+	}
+	return []string{program, file}
+}
+
 // pickRuntime applies SRT_RUN_RUNTIME: unset means bun when one is
 // installed, else node. bun fails closed when asked for but absent, or when
 // srt's cli.js cannot be found behind the srt on PATH.

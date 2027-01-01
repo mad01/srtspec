@@ -29,7 +29,8 @@ of the moon-kit module, so any other Go tool can read it too.
 ## Why this shape
 
 No serve process, no store, no MCP server: every command reads files and
-exits, and run ends by becoming srt. Rendering is deterministic so CI can
+exits, and run ends by becoming srt. observe is the exception: it stays up
+beside the command it runs. Rendering is deterministic so CI can
 diff it. run and explain share one merge and run the same fixtures, so
 explain cannot promise a policy the launcher would refuse.
 
@@ -42,6 +43,12 @@ the policy, checks it and hands it over.
   schedules belong to whatever started it.
 - It doesn't watch for denials. It tags each process with `SRT_RUN=<label>`
   so another tool can tell them apart.
+- observe is the one exception to those two. srt only blocks, so without it you
+  find a policy one denial at a time, and an early denial hides the needs that
+  come after it. observe runs the command unconfined and logs what the policy
+  would deny. The kernel never stores those reports, so a parent has to stay up
+  and read them live ([thismoon ADR-0027](https://github.com/mad01/thismoon/blob/main/docs/adr/0027-access-manifest-source-of-truth.md),
+  amendment of 2027-01-01).
 - It doesn't install anything on a machine: not srt, not a runtime, not the
   settings files. doctor reports what is missing and repairs nothing.
 - It doesn't let a machine narrow a policy. A local layer only widens, and a
