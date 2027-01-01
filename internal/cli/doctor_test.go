@@ -13,9 +13,12 @@ const validSettings = `{
   "filesystem": {"denyRead": ["~"], "allowRead": [], "allowWrite": [], "denyWrite": []}
 }`
 
+// srtDist is where doctorHome puts srt's compiled files, relative to home.
+const srtDist = "lib/sandbox-runtime/dist"
+
 // doctorHome points HOME and the launch environment at a scratch machine
-// that can launch label svc: stand-in srt and node shims, neither of which
-// doctor may start, and one settings file.
+// that can launch label svc: a stand-in node shim and an srt package with
+// its shim, neither of which doctor may start, and one settings file.
 func doctorHome(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
@@ -23,12 +26,22 @@ func doctorHome(t *testing.T) string {
 	t.Setenv("PATH", filepath.Join(home, "pathbin"))
 	t.Setenv("SRT_RUN_RUNTIME", "")
 	t.Setenv("SRT_RUN_ALLOW_DOMAINS", "")
-	for _, bin := range []string{"srt", "node"} {
-		path := filepath.Join(home, ".local/share/mise/shims", bin)
+	shims := filepath.Join(home, ".local/share/mise/shims")
+	dist := filepath.Join(home, srtDist)
+	for _, path := range []string{filepath.Join(shims, "node"), filepath.Join(dist, "cli.js")} {
 		write(t, path, "#!/bin/sh\ntouch \"$HOME/started\"\n")
 		if err := os.Chmod(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Symlink(filepath.Join(dist, "cli.js"), filepath.Join(shims, "srt")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"index.js", "utils/config-loader.js", "sandbox/domain-pattern.js", "sandbox/parent-proxy.js",
+		"sandbox/resolved-address-guard.js",
+	} {
+		write(t, filepath.Join(dist, name), "")
 	}
 	write(t, filepath.Join(home, ".config/srt/svc.json"), validSettings)
 	return home
@@ -58,7 +71,7 @@ func TestDoctorHealthy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("doctor = %v\n%s", err, out)
 	}
-	want := "ok srt-found\nok runtime-found\nok settings-dir\nok settings-launchable\n" +
+	want := "ok srt-found\nok runtime-found\nok srt-library\nok settings-dir\nok settings-launchable\n" +
 		"ok merged-dir\nok allow-domains\n"
 	if !strings.HasPrefix(out, want) {
 		t.Errorf("doctor printed:\n%s\nwant it to start with:\n%s", out, want)
@@ -79,7 +92,7 @@ func TestDoctorFindings(t *testing.T) {
 			setup: func(t *testing.T, home string) {
 				remove(t, filepath.Join(home, ".local/share/mise/shims/srt"))
 			},
-			want: []string{"FAIL srt-found: srt not found on PATH", "ok runtime-found (skipped"},
+			want: []string{"FAIL srt-found: srt not found on PATH", "ok runtime-found (skipped", "ok srt-library (skipped"},
 		},
 		{
 			name: "no runtime",
@@ -148,6 +161,53 @@ func TestDoctorFindings(t *testing.T) {
 				t.Fatalf("doctor passed:\n%s", out)
 			}
 			for _, want := range tt.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("doctor output lacks %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+// run needs no library files, so a machine where only observe cannot work
+// still passes.
+func TestDoctorObserveUnavailable(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, home string)
+		want  string
+	}{
+		{
+			name: "library moved",
+			setup: func(t *testing.T, home string) {
+				remove(t, filepath.Join(home, srtDist, "index.js"))
+			},
+			want: "dist/index.js",
+		},
+		{
+			name: "srt is a plain script",
+			setup: func(t *testing.T, home string) {
+				srt := filepath.Join(home, ".local/share/mise/shims/srt")
+				remove(t, srt)
+				write(t, srt, "#!/bin/sh\nexit 99\n")
+				if err := os.Chmod(srt, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("SRT_RUN_RUNTIME", "node")
+			},
+			want: "cannot find the srt package",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.setup(t, doctorHome(t))
+			out, err := run(t, "doctor")
+			if err != nil {
+				t.Fatalf("doctor = %v\n%s", err, out)
+			}
+			for _, want := range []string{
+				"ok runtime-found\n", "ok srt-library (skipped: observe is unavailable", tt.want,
+			} {
 				if !strings.Contains(out, want) {
 					t.Errorf("doctor output lacks %q:\n%s", want, out)
 				}

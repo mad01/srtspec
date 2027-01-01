@@ -42,6 +42,18 @@ func CheckRuntime(home string, env map[string]string) error {
 	return nil
 }
 
+// CheckLibrary reports whether the srt a launch from this environment uses
+// has the library files observe imports.
+func CheckLibrary(home string, env map[string]string) error {
+	env = launchEnv(home, env)
+	srt, err := findSrt(home, env)
+	if err != nil {
+		return err
+	}
+	_, err = srtPackage(findSrtCLI(srt, env), srt)
+	return err
+}
+
 // CheckMergedDir reports whether a launch could write its merged copy,
 // without writing one. A directory that is not there yet passes when the
 // launch could create it.

@@ -7,6 +7,10 @@
 // marker sandbox-watch attributes denials by. It fails closed: a layer that
 // does more than widen, a missing runtime or a bad label stops the launch
 // before srt starts.
+//
+// An observed launch (srtspec observe) takes the same steps and ends in
+// another exec: the runtime on a helper script that runs the command under
+// srt's profile turned report-only, so it is not confined.
 package launch
 
 import (
@@ -53,6 +57,15 @@ type Input struct {
 	Dir      string            // the directory a relative Settings resolves against; "" means the cwd
 	Env      map[string]string // the launcher's environment, read for SRT_RUN_LABEL, SRT_RUN_RUNTIME, SRT_RUN_ALLOW_DOMAINS, SRT_DEBUG, TMPDIR and PATH
 	Log      io.Writer         // where SRT_DEBUG lines go; nil discards them
+	Observe  bool              // report what the policy would deny instead of confining
+}
+
+// verb is the srtspec command that plans this launch.
+func (in Input) verb() string {
+	if in.Observe {
+		return "observe"
+	}
+	return "run"
 }
 
 // Command is the exec a planned launch ends in.
@@ -62,6 +75,7 @@ type Command struct {
 	Path    string   // the program to exec
 	Argv    []string // Argv[0] included
 	Env     []string // KEY=value, sorted
+	Report  string   // the log an observed launch appends to; "" for a confined one
 }
 
 const (
@@ -84,7 +98,7 @@ const (
 // is what to exec; an *ExitError says why not and with which status.
 func Plan(in Input) (Command, error) {
 	if in.Settings == "" || len(in.Argv) == 0 {
-		return Command{}, usage("usage: srtspec run <settings-file> <argv...>")
+		return Command{}, usage("usage: srtspec %s <settings-file> [--] <command> [args...]", in.verb())
 	}
 	settings, err := absSettings(in.Settings, in.Home, in.Dir)
 	if err != nil {
@@ -103,6 +117,12 @@ func Plan(in Input) (Command, error) {
 	if err != nil {
 		return Command{}, err
 	}
+	var obs observer
+	if in.Observe {
+		if obs, err = findObserver(rt, srt, label, env); err != nil {
+			return Command{}, err
+		}
+	}
 	settings, err = mergeLayers(in, settings, label, env)
 	if err != nil {
 		return Command{}, err
@@ -117,22 +137,47 @@ func Plan(in Input) (Command, error) {
 	}
 	env["CLAUDE_CODE_TMPDIR"] = tmp
 
-	c := Command{Label: label, Runtime: rt.name}
-	tail := append([]string{"--settings", settings, "--", "env", "SRT_RUN=" + label}, in.Argv...)
 	if rt.name == "bun" {
 		env[bunCacheVar] = "0"
-		c.Path = rt.bun
-		c.Argv = append(
-			[]string{rt.bun, "--no-env-file", "--config=/dev/null", "--no-install", rt.cli},
-			tail...,
-		)
-		c.Env = environ(env)
-		return c, nil
 	}
-	c.Path = srt
-	c.Argv = append([]string{srt}, tail...)
-	c.Env = environ(env)
+	c := Command{Label: label, Runtime: rt.name, Env: environ(env)}
+	return c.ending(in, target{rt: rt, srt: srt, obs: obs, settings: settings})
+}
+
+// target is what a planned launch hands the command to.
+type target struct {
+	rt       runtime
+	srt      string   // the srt on PATH
+	obs      observer // set for an observed launch
+	settings string   // the settings file srt reads
+}
+
+// ending returns c with the exec filled in: srt, or the observe helper, and
+// then the command tagged with its label.
+func (c Command) ending(in Input, to target) (Command, error) {
+	if in.Observe {
+		helper, err := writeHelper(in.Home)
+		if err != nil {
+			return Command{}, err
+		}
+		c.Report = ObserveLog(in.Home, c.Label)
+		c.Argv = append(to.rt.script(to.obs.program, helper),
+			to.obs.pkg, to.settings, c.Report, c.Label, logBinary)
+	} else {
+		c.Argv = append(srtArgv(to.rt, to.srt), "--settings", to.settings, "--")
+	}
+	c.Path = c.Argv[0]
+	c.Argv = append(append(c.Argv, "env", "SRT_RUN="+c.Label), in.Argv...)
 	return c, nil
+}
+
+// srtArgv starts srt: bun on its cli.js, or the srt wrapper, which finds
+// node itself.
+func srtArgv(rt runtime, srt string) []string {
+	if rt.name == "bun" {
+		return rt.script(rt.bun, rt.cli)
+	}
+	return []string{srt}
 }
 
 // absSettings expands a leading ~ and makes the path absolute; srt does

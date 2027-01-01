@@ -50,6 +50,8 @@ srtspec check services/events/service-info.yaml recipes/events/events.srt.json
 srtspec generate .                                      # every manifest in the repo
 srtspec verify .                                        # CI gate: renders current, no orphans, launches declared, layers only widen
 srtspec run ~/.config/srt/events.json -- events serve   # what srt-run execs: merge the layers, exec srt
+srtspec observe ~/.config/srt/events.json -- events serve   # NOT confined: log what the policy would deny
+srtspec audit events                                    # sum up that log
 srtspec explain events                                  # base + local + env, with layers
 srtspec doctor                                          # can this machine launch: srt, runtime, settings, layers
 srtspec docs                                            # the operating doc
@@ -83,8 +85,8 @@ an example to follow by hand, every field, the defaults, each command with its
 output, and the machine-local layer.
 
 srtspec has no config file of its own. [`config.md`](config.md) lists the files
-it reads under `~/.config/srt` and the environment variables that change a
-launch.
+it uses under `~/.config/srt` and `~/.local/state/srtspec`, and the environment
+variables that change a launch.
 
 The wider pattern of running services under srt (why srt, sandboxing a launchd
 service, triaging denials, limits) is a separate guide in thismoon:

@@ -12,14 +12,14 @@ import (
 func (p Policy) Write(w io.Writer, home string) error {
 	local := "none"
 	if p.LocalPath != "" {
-		local = tilde(p.LocalPath, home)
+		local = Tilde(p.LocalPath, home)
 	}
 	env := "unset"
 	if p.Env != "" {
 		env = p.Env
 	}
 	fmt.Fprintf(w, "srt policy for %s\n", p.Label)
-	fmt.Fprintf(w, "  base   %s\n", tilde(p.BasePath, home))
+	fmt.Fprintf(w, "  base   %s\n", Tilde(p.BasePath, home))
 	fmt.Fprintf(w, "  local  %s\n", local)
 	fmt.Fprintf(w, "  env    SRT_RUN_ALLOW_DOMAINS=%s\n\n", env)
 
@@ -34,7 +34,11 @@ func (p Policy) Write(w io.Writer, home string) error {
 	return tw.Flush()
 }
 
-func tilde(path, home string) string {
+// Tilde shortens path to its ~ form when it is home or under it.
+func Tilde(path, home string) string {
+	if home != "" && path == home {
+		return "~"
+	}
 	if home != "" && strings.HasPrefix(path, home+"/") {
 		return "~" + path[len(home):]
 	}

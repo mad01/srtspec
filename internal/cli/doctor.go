@@ -29,8 +29,10 @@ func doctorCmd() *cobra.Command {
 	})
 }
 
-// doctorChecks are what run needs before it can launch anything, in the
-// order a launch needs them. They read and never write.
+// doctorChecks are what run and observe need before they can launch
+// anything, in the order a launch needs them. Only observe needs
+// srt-library, so without it the check is a skip that says so: run works.
+// They read and never write.
 func doctorChecks(home string, env map[string]string) []doctor.Check {
 	return []doctor.Check{
 		check("srt-found", func() error { return launch.CheckSrt(home, env) }),
@@ -39,6 +41,15 @@ func doctorChecks(home string, env map[string]string) []doctor.Check {
 				return doctor.Skip("skipped: no srt to run; srt-found says why")
 			}
 			return launch.CheckRuntime(home, env)
+		}),
+		check("srt-library", func() error {
+			if launch.CheckSrt(home, env) != nil {
+				return doctor.Skip("skipped: no srt to look in; srt-found says why")
+			}
+			if err := launch.CheckLibrary(home, env); err != nil {
+				return doctor.Skip("skipped: observe is unavailable, run is not affected: " + err.Error())
+			}
+			return nil
 		}),
 		check("settings-dir", func() error { return checkSettingsDir(home) }),
 		check("settings-launchable", func() error { return checkSettings(home) }),
