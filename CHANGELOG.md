@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mad01/srtspec/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+
+### Features
+
+* add observe and audit ([#13](https://github.com/mad01/srtspec/issues/13)) ([6f9eb88](https://github.com/mad01/srtspec/commit/6f9eb8862c38f5b4f282de19c7a04cd325df563d))
+
 ## [0.5.0](https://github.com/mad01/srtspec/compare/v0.4.1...v0.5.0) (2026-12-29)
 
 
