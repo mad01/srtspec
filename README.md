@@ -1,6 +1,6 @@
 # srtspec
 
-![srtspec: sandbox settings from one access manifest. A pixel art bucket sits in a sandbox with a checked page.](docs/banner.png)
+![srtspec: sandbox settings from one access manifest. A hand-drawn style bucket sits in a sandbox and holds the plan of its sandcastle.](docs/banner.png)
 
 Render sandbox access manifests to srt (anthropics/sandbox-runtime) settings
 JSON and check committed settings for drift. Verify a whole repo's renders
