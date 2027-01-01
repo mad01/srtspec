@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -136,5 +138,100 @@ func TestStartLine(t *testing.T) {
 	want := "srt-run: svc runtime bun observe: NOT confined, would-be denials go to /h/svc.jsonl"
 	if got := startLine(c); got != want {
 		t.Errorf("observe prints %q, want %q", got, want)
+	}
+}
+
+func TestAuditSuggest(t *testing.T) {
+	auditHome(t, observeLog)
+	out, err := run(t, "audit", "svc", "--suggest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"skipped 1 unreadable lines",
+		"  # 1x proxy network-host\n  - api.example.com:443\n",
+		"reads:\n  # 2x cat file-read-data, 1x sh file-read-data\n  - ~/.gitconfig\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "COUNT") {
+		t.Errorf("output has the table too:\n%s", out)
+	}
+}
+
+func TestAuditSuggestJSON(t *testing.T) {
+	auditHome(t, strings.Split(observeLog, "\n")[2])
+	out, err := run(t, "audit", "svc", "--suggest", "-o", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string][]map[string]any
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(got["suggestions"]) != 1 || got["suggestions"][0]["value"] != "~/.gitconfig" ||
+		got["no_field"] == nil || got["refused"] == nil {
+		t.Errorf("got %v, want one suggestion and three lists", got)
+	}
+}
+
+func TestAuditSuggestStreamLost(t *testing.T) {
+	auditHome(t, `{"label":"svc","src":"observe","pid":7,"op":"stream-lost","target":"ended with status 1"}`+"\n")
+	out, err := run(t, "audit", "svc", "--suggest")
+	if err != nil || !strings.Contains(out, "warning: incomplete log: 1 observed runs") ||
+		!strings.Contains(out, "1x observe stream-lost") {
+		t.Errorf("audit --suggest = %q, %v; want the warning and the row", out, err)
+	}
+}
+
+// The kernel logs a path without symlinks, and a directory on disk is broad.
+func TestAuditSuggestAsksTheDisk(t *testing.T) {
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", link)
+	if err := os.MkdirAll(filepath.Join(real, "Library/Safari"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(real, "a.md"), "x")
+	write(t, filepath.Join(real, "b.md"), "x")
+	var log strings.Builder
+	for _, target := range []string{"/.config/srt/a.json", "", "/Library/Safari", "/a.md", "/gone", "/b.md/gone"} {
+		log.WriteString(`{"src":"kernel","proc":"app","pid":8,"op":"file-write-create","target":"` +
+			real + target + `"}` + "\n")
+	}
+	write(t, launch.ObserveLog(link, "svc"), log.String())
+
+	out, err := run(t, "audit", "svc", "--suggest", "-o", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Suggestions []struct {
+			Value string
+			Broad bool
+		}
+		Refused []struct{ Value string }
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	broad := map[string]bool{}
+	for _, s := range got.Suggestions {
+		broad[s.Value] = s.Broad
+	}
+	want := map[string]bool{"~/Library/Safari": true, "~/a.md": false, "~/gone": false, "~/b.md/gone": false}
+	if !maps.Equal(broad, want) {
+		t.Errorf("broad %v, want %v", broad, want)
+	}
+	if len(got.Refused) != 2 {
+		t.Errorf("refused %v, want home and the settings", got.Refused)
 	}
 }

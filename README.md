@@ -52,6 +52,7 @@ srtspec verify .                                        # CI gate: renders curre
 srtspec run ~/.config/srt/events.json -- events serve   # what srt-run execs: merge the layers, exec srt
 srtspec observe ~/.config/srt/events.json -- events serve   # NOT confined: log what the policy would deny
 srtspec audit events                                    # sum up that log
+srtspec audit events --suggest                          # the manifest entries that log asks for
 srtspec explain events                                  # base + local + env, with layers
 srtspec doctor                                          # can this machine launch: srt, runtime, settings, layers
 srtspec docs                                            # the operating doc

@@ -65,6 +65,10 @@ exits. A later connection to that address by number is then not logged.
 Another name that resolves to it and to a public address may be connected to
 it, where run would use only the public one.
 
+The command can't start another sandbox: macOS refuses a second profile, so a
+child started through srt-run or sandbox-exec exits 71 with "sandbox_apply:
+Operation not permitted". The log has no row for it.
+
 The log is ~/.local/state/srtspec/observe/<label>.jsonl (mode 600), one JSON
 object per line with t, label, src, proc, pid, op and target. src is kernel,
 proxy, or observe for the start and the exit of a run. Runs append; srtspec

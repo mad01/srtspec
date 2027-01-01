@@ -9,7 +9,8 @@ commits settings runs in CI. `run`
 is the launcher: `~/code/bin/srt-run` (srtspec recipe) is a shim that execs
 it, so every sandboxed service and MCP server starts through this binary.
 `observe` takes the same arguments but runs the command unconfined and logs what
-the policy would deny; `audit` sums that log up. The
+the policy would deny; `audit` sums that log up, and with `--suggest` prints what
+to add to the manifest. The
 manifest schema lives in the `access` package of the `github.com/mad01/moon-kit`
 module, which `go.mod` pins, so a schema change lands there first and reaches
 this repo as a version bump. Why it exists: `why.md`. Flow and invariants:
@@ -33,7 +34,9 @@ srtspec/
     launch/         what run and observe do: settings, label, merged copy, runtime,
                     the exec; observe.go and observe.mjs (the embedded helper) are
                     observe's part, check.go holds the read-only checks doctor runs
-    audit/          reads the observe log and groups it for audit
+    audit/          reads the observe log and groups it for audit; answer.go maps a row
+                    to a manifest field with the checks in paths.go and srtrules.go,
+                    suggest.go sorts and fragment.go prints
   recipes/srtspec/  the ralph recipe, the srt-run shim, the layer fixtures
   docs/declaring-access.md
                     the manifest, the defaults, the layers and the commands
@@ -65,6 +68,7 @@ srtspec verify [root]                      # exit 1 + one FAIL line per stale re
 srtspec run <settings> [--] <cmd> [args]   # merge ~/.config/srt/<label>.local.json + SRT_RUN_ALLOW_DOMAINS, exec srt
 srtspec observe <settings> [--] <cmd> [args]  # same merge, NOT confined; would-be denials go to ~/.local/state/srtspec/observe/<label>.jsonl
 srtspec audit <label> [-o text|json]       # group that log; exit 1 when there is none, 2 for another format
+srtspec audit <label> --suggest [-o text|json]  # the same log as manifest entries to add
 srtspec explain <label>                    # ~/.config/srt/<label>{,.local}.json + SRT_RUN_ALLOW_DOMAINS
 srtspec doctor                             # exit 1 + one FAIL line per thing that would stop run on this machine; a missing observe library is a skip
 srtspec docs
@@ -146,6 +150,32 @@ srtspec version [-o json]
   helper takes the log binary as an argument for these tests. Don't make it an
   environment variable: the caller of a launch could then set it. CI installs
   node only, so run the tests on a machine with bun when you change the helper.
+- A person pastes what `audit --suggest` prints, so an entry that is too wide is its
+  worst fault. When in doubt, give the row a reason and no entry. An entry that
+  opens far more than its row (`allowAppleEvents`, `tls`, `allowPty`, a control
+  socket, a directory on disk, one that holds other logged paths or one in
+  `broadDirs`) gets `broad`, and prints as a comment.
+- Compare paths in `internal/audit` through `fold` or `cutDir`, never as plain
+  text. The macOS sandbox ignores case with Unicode's full folding: an entry for
+  `.config/SRT` opens `.config/srt`. Print the path in its observed case.
+- `audit --suggest` renders each entry through `access.Parse` and `access.Render`,
+  and an entry they reject goes to the refused list with their message. Put a new
+  fleet rule in moon-kit, not here. The refusals made here (`refusedBy`) are a
+  write to a directory above home and one to a policy directory in another case.
+  access compares `~` paths as text and doesn't know where home is. A new kind of row goes in `mapper.answer`
+  (`answer.go`), with a case in `suggest_test.go`.
+- `internal/audit` copies these facts from srt. No test notices when srt changes
+  them, so check them when you upgrade it. In `answer.go`: the config paths it
+  never lets a command write (`srtProtected`), the words of its address refusals,
+  the services behind `tls` and `allowAppleEvents`, and what the broad keys open.
+  In `srtrules.go`: the hosts and service names its settings schema accepts.
+- The launch runs bash, env and the program in one process, one after the other.
+  `launchTracker` uses that order, because the program can be a shell too. Only
+  the rows in `inLaunch` count as the launch's; anything else ends it. If srt
+  wraps the command in another way, change `launchChain` and `inLaunch`.
+- `internal/audit/testdata/observed.jsonl` is a real log of two observed runs,
+  captured with HOME set to a directory under `/private/tmp`. Check a new capture
+  for real home paths before you keep it.
 - `doctor` only reads, and it reuses the launch code: `launch.CheckSrt`,
   `launch.CheckRuntime` and `launch.CheckLibrary` call the lookups `Plan` calls,
   and each label goes through `layers.Resolve`. Only observe needs

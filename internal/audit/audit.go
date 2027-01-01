@@ -1,5 +1,6 @@
 // Package audit sums up the log srtspec observe writes: how often each
-// process did something its policy would deny.
+// process did something its policy would deny, and what to add to the access
+// manifest so that it no longer does.
 package audit
 
 import (
@@ -9,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +25,9 @@ import (
 // markSource is the src of the records that mark a run's start and exit.
 // They name no denial, so they get no row.
 const markSource = "observe"
+
+// opStart marks the point where observe starts the command.
+const opStart = "start"
 
 // opStreamLost marks the point in a run where the kernel's reports stopped
 // coming, so the run's later file and service denials are not in the log.
@@ -37,15 +43,17 @@ type Denial struct {
 
 // Row is a denial and the number of times it was logged.
 type Row struct {
-	Count int `json:"count"`
+	Count  int `json:"count"`
+	Launch int `json:"-"` // how many of Count the launch logged, before the program ran
 	Denial
 }
 
 // Summary is what one log holds.
 type Summary struct {
-	Rows       []Row // the most frequent denial first
-	Skipped    int   // lines that are no record, such as one a killed run left half written
-	StreamLost int   // runs that lost the kernel's reports before they ended
+	Home       string // the home directory that Rows show as ~
+	Rows       []Row  // the most frequent denial first
+	Skipped    int    // lines that are no record, such as one a killed run left half written
+	StreamLost int    // runs that lost the kernel's reports before they ended
 }
 
 // Read sums up the log at path. It holds one line at a time, so a log that
@@ -56,12 +64,12 @@ func Read(path, home string) (Summary, error) {
 		return Summary{}, err
 	}
 	defer f.Close()
-	var sum Summary
-	counts := map[Denial]int{}
+	sum := Summary{Home: filepath.Clean(home)}
+	t := tally{home: sum.Home, rows: map[Denial]Row{}}
 	for r := bufio.NewReader(f); ; {
 		line, err := r.ReadBytes('\n')
 		if len(line) > 0 {
-			sum.add(line, home, counts)
+			sum.add(line, &t)
 		}
 		if errors.Is(err, io.EOF) {
 			break
@@ -70,29 +78,48 @@ func Read(path, home string) (Summary, error) {
 			return Summary{}, err
 		}
 	}
-	sum.Rows = sortedRows(counts)
+	sum.Rows = sortedRows(t.rows)
 	return sum, nil
 }
 
+// tally is what Read keeps between lines.
+type tally struct {
+	home   string
+	rows   map[Denial]Row
+	launch launchTracker
+}
+
 // add counts one line of the log.
-func (s *Summary) add(line []byte, home string, counts map[Denial]int) {
-	var d Denial
-	switch err := json.Unmarshal(line, &d); {
-	case err != nil || d.Src == "":
+func (s *Summary) add(line []byte, t *tally) {
+	var rec struct {
+		Denial
+		Pid int `json:"pid"`
+	}
+	switch err := json.Unmarshal(line, &rec); {
+	case err != nil || rec.Src == "":
 		s.Skipped++
-	case d.Src != markSource:
-		d.Target = layers.Tilde(d.Target, home)
-		counts[d]++
-	case d.Op == opStreamLost:
+	case rec.Src != markSource:
+		rec.Target = layers.Tilde(rec.Target, t.home)
+		t.count(rec.Denial, rec.Pid)
+	case rec.Op == opStart:
+		t.launch.start()
+	case rec.Op == opStreamLost:
 		s.StreamLost++
 	}
 }
 
-func sortedRows(counts map[Denial]int) []Row {
-	rows := make([]Row, 0, len(counts))
-	for d, n := range counts {
-		rows = append(rows, Row{Count: n, Denial: d})
+func (t *tally) count(d Denial, pid int) {
+	r := t.rows[d]
+	r.Denial = d
+	r.Count++
+	if d.Src != srcProxy && t.launch.owns(d, pid) {
+		r.Launch++
 	}
+	t.rows[d] = r
+}
+
+func sortedRows(counted map[Denial]Row) []Row {
+	rows := slices.AppendSeq(make([]Row, 0, len(counted)), maps.Values(counted))
 	slices.SortFunc(rows, func(a, b Row) int {
 		return cmp.Or(
 			cmp.Compare(b.Count, a.Count),
@@ -135,8 +162,5 @@ func cell(s string) string {
 
 // WriteJSON prints rows as one JSON array.
 func WriteJSON(w io.Writer, rows []Row) error {
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	return enc.Encode(rows)
+	return writeJSON(w, rows)
 }

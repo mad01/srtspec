@@ -28,7 +28,8 @@ srtspec/
     launch/             what run and observe do: settings path, label, merged copy, runtime,
                         the exec; the embedded observe helper; and the read-only checks
                         doctor runs
-    audit/              groups the observe log for audit
+    audit/              groups the observe log for audit, and turns its rows into
+                        manifest entries for --suggest
   recipes/srtspec/      the ralph recipe, the srt-run shim and the shared layer fixtures
 ```
 
@@ -129,6 +130,21 @@ run on. A failed log write is reported once and doesn't stop the command either.
 audit: `audit.Read` counts the log's records by source, process, operation and
 target, and leaves out the helper's own marks. The CLI prints a table or JSON, and
 warns on stderr about runs with a `stream-lost` mark.
+
+audit --suggest: `audit.Suggest` works on those rows and does no I/O itself. The
+CLI passes in the home directory without symlinks, which is how the kernel logs
+it, and a function that says whether a path is a directory. Suggest maps each
+row to a manifest field or to the reason it has none, and joins the rows that ask
+for the same entry. A host or service name that srt would reject or read as a
+pattern gets a reason and no entry. It then renders a manifest with only that
+entry through `access.Parse` and `access.Render`. An entry they reject is listed
+as refused, with their message, and so is a write to a directory above home or to
+a policy directory spelled in another case.
+An entry that opens far more than its rows is marked broad. `audit.Read` marks the
+launch's own rows. srt runs bash, then env, then the program in one process, so
+that process's rows count as the launch's until it logs something the launch never
+does. The output is a YAML fragment with everything else in comments, the broad
+entries included, or JSON.
 
 explain: `layers.Resolve` reads `~/.config/srt/<label>.json`, checks and adds
 `<label>.local.json`, then adds `SRT_RUN_ALLOW_DOMAINS`, recording the layer

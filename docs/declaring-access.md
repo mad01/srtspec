@@ -484,6 +484,48 @@ Each observed run adds to the log, so a row can be older than your last policy
 change. Delete `~/.local/state/srtspec/observe/<label>.jsonl` to start over.
 When there is no log, audit exits 1.
 
+`srtspec audit <label> --suggest` prints the same log as entries for the
+manifest. It only prints; you edit the manifest yourself. This is how each row is
+answered:
+
+| Row | Entry |
+|---|---|
+| `file-read...` under `~` | `reads` |
+| `file-write...` | `writes` |
+| `network-host` | `egress`, or `network.allowedDomains` under `extra` for an IPv6 address |
+| `network-address`, loopback | `127.0.0.1:<port>` in `egress` |
+| `network-bind`, `network-inbound` with a port | `listen`, or `network.allowLocalBinding` under `extra` when the system picks the port |
+| `network-bind`, `network-outbound` with a path | `network.allowUnixSockets` under `extra`; broad for a container runtime, SSH agent or GPG agent |
+| `mach-lookup` | `network.allowMachLookup` under `extra`; `tls` (broad) for `com.apple.trustd.agent`; `allowAppleEvents` (broad) under `extra` for the three services srt opens with it, such as `com.apple.coreservices.appleevents` |
+| `appleevent-send`, `lsopen` | `allowAppleEvents` (broad) under `extra` |
+| `pseudo-tty`, and access to `/dev/ptmx` or `/dev/ttys...` | `allowPty` (broad) under `extra` |
+
+Comments after the YAML list the rest:
+
+- Broad entries, each with a note on what it opens. They open far more than what
+  was observed, so you have to copy one yourself to turn it on. A directory is
+  broad when it is on disk at the time you run audit, or when the log has other
+  paths below it. So is a well-known one such as `~/.config` or `~/code`.
+  Listing a directory logs like reading a file, but the entry opens everything
+  below it. The socket of a container runtime, such as `docker.sock`, is broad
+  because it can give control outside the sandbox.
+- What srt's own shell and `env` did before the program started. A launch works
+  without it.
+- Rows with no manifest field, and why. A `sysctl-read` is one. So is a
+  connection that skipped srt's proxy, because the log has its port but no host.
+  A host, service or path that srt would read as a pattern is here too, and so is
+  a host that srt rejects, such as `intranet:8080`.
+- Entries the renderer would refuse, such as a write to `~/.config/srt`, with the
+  renderer's message. A write to a directory that holds your home directory is
+  also refused. Paths are compared without case, as macOS does, so
+  `~/.config/SRT` is refused too.
+
+The log doesn't say which address a name resolved to. For loopback, the entry is
+`127.0.0.1`. For any other address, look it up yourself.
+
+With `-o json` the output is one object with the lists `suggestions`, `no_field`
+and `refused`. A broad entry is in `suggestions` with `broad` set to `true`.
+
 ### explain
 
 `srtspec explain <label>` shows the policy a launch would get, without
@@ -643,18 +685,50 @@ echo "water the plants" > ~/lists-demo/week.md
    1      kernel  env   sysctl-read     kern.iossupportversion
    ```
 
-5. Add to the manifest only what you can explain. Here that is the read of
-   `~/lists-demo`. Every command logs the `sysctl-read` rows, and `cat` works
-   under `run` without them. In `services/notes-demo/service-info.yaml`:
+5. Turn the rows into manifest entries:
+
+   ```sh
+   srtspec audit notes-demo --suggest
+   ```
+
+   ```text
+   # What to add to the access manifest so that run stops denying what observe saw.
+   # Add only what you can explain. Merge each list into the one the manifest has.
+   # An entry that names a directory opens everything in it, and the row behind it
+   # can be a mere listing. An entry that one of the manifest's own deny patterns
+   # covers undoes that deny for its path.
+
+   reads:
+     # 1x cat file-read-data
+     - ~/lists-demo/week.md
+
+   # No manifest field:
+   #
+   # srt has no setting for sysctls. Most programs run without the ones it
+   # denies.
+   #   1x cat sysctl-read kern.iossupportversion
+   #   1x bash sysctl-read kern.iossupportversion (from the launch)
+   #   1x env sysctl-read kern.iossupportversion (from the launch)
+   ```
+
+   Paths are the exact ones observed. When several are in one directory, a
+   comment names the directory, and you decide whether the program needs all of
+   it.
+
+6. Add to the manifest only what you can explain. Here that is the read of
+   `week.md`. The process will read next week's list too, so name the directory.
+   In `services/notes-demo/service-info.yaml`:
 
    ```yaml
    reads: [~/code, workdir, ~/lists-demo]
    ```
 
-   Leave out a row you can't explain, and find out what it is for. The log shows
-   what the process did, not what it should be allowed to do.
+   Leave out an entry you can't explain, and find out what it is for. The log
+   shows what the process did, not what it should be allowed to do. Check each
+   path against your `deny` list too: `--suggest` doesn't know the policy, and an
+   entry for a denied file, such as `~/code/app/.env`, opens it.
 
-6. Render the manifest and run the process confined:
+7. Render the manifest and run the process confined:
 
    ```sh
    srtspec generate .
@@ -669,6 +743,60 @@ echo "water the plants" > ~/lists-demo/week.md
 
 If something still fails, go back to step 1 with the new settings. When you are
 done, delete `~/lists-demo` and the log.
+
+### A service that launchd runs
+
+You can't stop a keep-alive service and observe it by hand. launchd restarts it
+within a second of `t-man stop`, and the observed copy then can't bind its port.
+Change the registration instead. These steps are for a service registered with
+[t-man](https://github.com/mad01/t-man), here one named `notes-demo`.
+
+**The service is not confined from step 2 until step 5.**
+
+When a [ralph](https://github.com/mad01/ralph) recipe registers the service, don't
+run `ralph up` before step 5. The recipe's hook adds the original registration
+again, and that ends the observation.
+
+1. Find the `t-man add` line that registers the service, for example in its
+   recipe, and delete the old log as above.
+
+2. Run that line with `srtspec observe` in place of `srt-run`. Keep every other
+   flag and argument as it is:
+
+   ```sh
+   t-man add --name notes-demo -- srtspec observe ~/.config/srt/notes-demo.json notes-demo serve --port 8080
+   ```
+
+   `t-man add` can be run again safely. When the definition changed, it rewrites
+   the job and restarts the service.
+
+   Some lines name a wrapper script and not `srt-run`. Such a script sets hosts,
+   keys or `PATH`, and then runs `exec srt-run ...`. Copy the script, change
+   `srt-run` to `srtspec observe` on the copy's exec line, and run the `t-man add`
+   line with the copy's path in place of the script's.
+
+3. Check which launcher the job has. The `Command:` line names `srtspec` with
+   `observe` while the service is observed, and `srt-run` when it is confined. For
+   a wrapper script it names the copy or the original:
+
+   ```sh
+   t-man status notes-demo
+   ```
+
+4. Use every feature of the service you rely on, then read
+   `srtspec audit notes-demo`.
+
+5. Register the service with its original line again:
+
+   ```sh
+   t-man add --name notes-demo -- srt-run ~/.config/srt/notes-demo.json notes-demo serve --port 8080
+   ```
+
+   When a ralph recipe registers the service, `ralph up` does the same. Repeat
+   step 3 to see that `srt-run` or the original script is back, and then delete
+   the copied script.
+
+### Limits of the log
 
 Read the rows with these limits in mind:
 
@@ -686,8 +814,13 @@ Read the rows with these limits in mind:
 - While that address is open, another name that resolves to it and to a public
   address may be connected to the open one. `run` would use only the public
   address, and no row shows the difference.
-- observe is not tested on a service that launchd starts. Observe the service's
-  command from a shell instead.
+- An observed process can't start another sandbox, because macOS doesn't let a
+  sandboxed process apply a second profile. A child started through `srt-run` or
+  `sandbox-exec` fails with `sandbox_apply: Operation not permitted` and exit 71,
+  and no row says so. It fails under `run` too. Observe the child's own command
+  separately, from a shell. Seen on macOS 26 with srt 0.0.83.
+- A service that starts other tools logs their rows too, under each tool's own
+  name. Filter the audit by `PROC` to see one program's needs.
 
 ## srt keys
 
@@ -705,9 +838,9 @@ documentation covers them.
 | `filesystem.allowRead` | Paths opened again inside a denied directory. |
 | `filesystem.allowWrite` | Paths it may write. Every other path is read-only, apart from a few srt needs itself. |
 | `filesystem.denyWrite` | Paths closed again inside an `allowWrite` directory. |
-| `enableWeakerNetworkIsolation` | Lets the process reach the macOS trust service, which Go needs to check TLS certificates. |
-| `allowAppleEvents` | Lets the process control other apps through Apple Events. |
-| `allowPty` | Lets the process open a pseudo-terminal. |
+| `enableWeakerNetworkIsolation` | Lets the process reach the macOS trust service, which Go needs to check TLS certificates. srt calls that service a potential data exfiltration vector. |
+| `allowAppleEvents` | Removes code-execution isolation. The process can launch other apps outside the sandbox with no prompt, and can script running apps as far as macOS automation consent lets it. |
+| `allowPty` | Lets the process open a pseudo-terminal, and read and write every `/dev/ttys` device you can open, other terminal windows included. |
 
 A deny inside an allowed directory still holds: with `~/code` in `allowRead`
 and `~/code/**/.env` in `denyRead`, the `.env` files stay closed.
