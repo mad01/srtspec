@@ -3,7 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -13,7 +16,10 @@ import (
 )
 
 func auditCmd() *cobra.Command {
-	var output string
+	var (
+		output  string
+		suggest bool
+	)
 	c := &cobra.Command{
 		Use:   "audit <label>",
 		Short: "Sum up what observe logged for a label",
@@ -36,7 +42,18 @@ run lost the kernel's reports before it ended; its later denials are missing.
 
 The log holds every run since it was last deleted, so a row can be from
 before a policy change. Delete the file to start over. Exits 1 when there is
-no log.`,
+no log.
+
+With --suggest, prints what to add to the access manifest instead of the rows:
+a YAML fragment with the evidence above each entry. Paths are the exact ones
+observed. Add only what you can explain.
+
+Comments after the YAML hold the rest. Broad entries come first: each opens far
+more than what was observed, such as extra.allowAppleEvents, tls, extra.allowPty
+a directory or the socket of a container runtime, and its note says how much. Then comes what the launch did
+and not the program, the rows no manifest field answers, and the entries that
+would be refused. With -o json, prints one object with the lists suggestions,
+no_field and refused; a broad suggestion has broad set to true.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if output != "text" && output != "json" {
@@ -69,12 +86,43 @@ no log.`,
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: incomplete log: %d observed runs lost the "+
 					"kernel log stream before they ended, so later denials are missing\n", sum.StreamLost)
 			}
-			if output == "json" {
-				return audit.WriteJSON(cmd.OutOrStdout(), sum.Rows)
+			if suggest {
+				return writeSuggestions(cmd.OutOrStdout(), sum, output == "json")
 			}
-			return audit.WriteTable(cmd.OutOrStdout(), sum.Rows)
+			return writeAudit(cmd.OutOrStdout(), sum, output == "json")
 		},
 	}
 	c.Flags().StringVarP(&output, "output", "o", "text", "Output format: text or json")
+	c.Flags().BoolVar(&suggest, "suggest", false,
+		"Print what to add to the access manifest instead of the rows")
 	return c
+}
+
+func writeAudit(w io.Writer, sum audit.Summary, asJSON bool) error {
+	if asJSON {
+		return audit.WriteJSON(w, sum.Rows)
+	}
+	return audit.WriteTable(w, sum.Rows)
+}
+
+func writeSuggestions(w io.Writer, sum audit.Summary, asJSON bool) error {
+	realHome, err := filepath.EvalSymlinks(sum.Home)
+	if err != nil {
+		return fmt.Errorf("resolve the home directory: %w", err)
+	}
+	s := audit.Suggest(sum, audit.Machine{RealHome: realHome, IsDir: mayBeDir})
+	if asJSON {
+		return audit.WriteSuggestionsJSON(w, s)
+	}
+	return audit.WriteSuggestions(w, s)
+}
+
+// mayBeDir reports whether path is a directory, or a link to one. A path that
+// can't be looked up counts as one; a path that no longer exists doesn't.
+func mayBeDir(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR)
+	}
+	return info.IsDir()
 }

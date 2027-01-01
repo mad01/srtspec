@@ -39,6 +39,9 @@ by replacing itself with a helper that stays up until its command exits:
 - `{{.Bin}} audit <label> [-o text|json]` groups that log by source, process,
   operation and target, highest count first. Runs append to the log, so delete
   the file before you observe a changed policy.
+- `{{.Bin}} audit <label> --suggest [-o text|json]` prints that log as entries to
+  add to the access manifest, with the rows behind each one. It changes no file.
+  Add only what you can explain.
 - `{{.Bin}} explain <label>` reads `~/.config/srt/<label>.json`, then
   `~/.config/srt/<label>.local.json`, then SRT_RUN_ALLOW_DOMAINS, and prints
   each effective entry with the layer it came from.
@@ -150,6 +153,55 @@ A proxy row says why run would refuse a connection:
 - network-blocked: observe itself blocked the connection. What the command would
   have done over it is not in the log, so observe again.
 
+To observe a keep-alive service that launchd runs, change its registration. By
+hand it doesn't work: launchd restarts the service within a second of
+`t-man stop`, and the observed copy can't bind its port.
+
+1. Run the service's own `t-man add` line with `{{.Bin}} observe` in place of
+   `srt-run`. When the line names a wrapper script instead, copy the script,
+   change `srt-run` to `{{.Bin}} observe` on the copy's exec line, and run the
+   `t-man add` line with the copy's path. t-man add is idempotent: a changed
+   definition rewrites the job and restarts the service.
+2. Use the service, then read `{{.Bin}} audit <label>`. Don't run `ralph up`
+   meanwhile when a recipe registers the service: its hook adds the original
+   registration again, which ends the observation.
+3. Run the original `t-man add` line again, or `ralph up` when a recipe registers
+   the service. Then delete the copied script.
+
+The service is NOT confined between steps 1 and 3. `t-man status <name>` shows
+which launcher or script the job has, on its Command line.
+
+audit --suggest puts each row in one of these places:
+
+- The YAML at the top: entries the renderer accepts, with the exact paths that
+  were observed. When several are in one directory, a comment names it as the
+  wider alternative, unless it is home, above home or a well-known broad one.
+- "Broad, so not turned on": entries that open far more than what was observed,
+  as comments. They are extra.allowAppleEvents, tls and extra.allowPty, the
+  sockets of container runtimes and of SSH and GPG agents, and a directory. A path
+  counts as a directory when it is one on disk now, holds other logged paths or is
+  well known, such as `~/.config`. One that was deleted since can still be live.
+  A listing of a directory logs like a read of a file. The note says what each
+  one opens.
+- "From the launch, not the program": srt's own shell and env logged it before
+  the program started. A launch works without it.
+- "No manifest field": nothing to add, with the reason. Examples are sysctl-read,
+  a connection that skipped srt's proxy, and a write to `~/.zshrc`, which srt
+  refuses even when the manifest allows it. A name that srt would read as a
+  pattern is here too, and so is a host it rejects, such as `intranet:8080`.
+- "Refused by the fleet rules": the renderer would reject the entry. The line is
+  its own message, such as a write that "reaches ~/.config/srt". A write to a
+  directory that holds your home directory is refused as well.
+
+With -o json the lists are suggestions, no_field and refused. A suggestion or a
+row from the launch has launch set to true. A broad suggestion is in suggestions
+with broad set to true and its note, so check broad before you apply the list.
+
+--suggest reads the log and looks up on disk which paths are directories. It
+doesn't read the policy. It can't tell a path that nothing
+allows yet from one that the manifest's deny closes on purpose, such as an .env
+file. Adding that path would undo the deny for it.
+
 The observe log has blind spots:
 
 - observe looks a name up before srt does and opens the address it finds. srt
@@ -172,7 +224,15 @@ The observe log has blind spots:
   skips those lines.
 - SIGKILL on observe stops the log stream but not the command, which keeps
   running unconfined with nothing logged. Stop observe with SIGTERM or Ctrl-C.
-- observe is not tested under launchd.
+- An observed command can't start another sandbox. macOS doesn't let a sandboxed
+  process apply a second profile, and observe runs the command under one too,
+  though it blocks nothing. A child started through `srt-run` or `sandbox-exec`
+  fails with "sandbox_apply: Operation not permitted" and exit 71. No row says so.
+  The child's program never runs, so what it needs is not in the log. The rows of
+  the inner launcher are, and they are not the program's needs. The same child
+  fails under run. Seen on macOS 26 with srt 0.0.83.
+- A service that starts other tools logs their rows too, under each tool's own
+  process name. Filter the audit by the PROC column.
 
 explain says "srt-run refuses to launch": the process will not start. The
 local layer may only add to allowedDomains, allowRead, allowWrite,
@@ -193,6 +253,6 @@ read at spawn time; after changing one, restart the process it confines.
 3. `{{.Bin}} run ~/.config/srt/<label>.json <command>` to probe a process by hand
 4. `{{.Bin}} observe ~/.config/srt/<label>.json <command>`, then
    `{{.Bin}} audit <label>`, to list what a policy is missing. The command is
-   not confined
+   not confined. Add --suggest to audit to get the manifest entries
 5. `{{.Bin}} check <manifest> <settings.json>` before editing either
 6. `{{.Bin}} docs` for this page
