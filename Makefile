@@ -7,7 +7,7 @@ include buildinfo.mk
 # Shell tests for the recipe helpers.
 RECIPE_TESTS := $(wildcard recipes/*/*-test.sh)
 
-.PHONY: build install resign clean test test-recipes tidy fmt lint
+.PHONY: build install resign clean test test-recipes tidy fmt lint check
 
 build:
 	go build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(BIN) ./cmd/srtspec
@@ -47,3 +47,6 @@ lint:
 
 clean:
 	rm -f $(BIN)
+
+# The gate: a change is done when this passes after the last edit.
+check: build test lint

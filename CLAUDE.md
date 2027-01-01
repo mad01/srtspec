@@ -47,11 +47,14 @@ srtspec/
 ## Build / install / test
 
 ```bash
+make check    # build, test and lint: the gate
 make build    # ./srtspec (build metadata via ldflags, from buildinfo.mk)
 make install  # build + cp to ~/code/bin/srtspec + codesign
 make test     # make test-recipes, then go test ./...
 make lint     # golangci-lint run ./...
 ```
+
+A change is done when `make check` passes after the last edit. Report its last lines and its exit code.
 
 This repo ships no manifest or settings file of its own, so `srtspec verify .`
 here exits 1 because it finds nothing to check, and `make test-recipes` prints SKIP. The
