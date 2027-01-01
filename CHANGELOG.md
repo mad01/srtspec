@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/mad01/srtspec/compare/v0.6.0...v0.7.0) (2027-01-01)
+
+
+### Features
+
+* **audit:** suggest manifest lines from an observe log ([#16](https://github.com/mad01/srtspec/issues/16)) ([72ca67f](https://github.com/mad01/srtspec/commit/72ca67f5ec6044c81b344cab4e269bfbcfcbf322))
+
 ## [0.6.0](https://github.com/mad01/srtspec/compare/v0.5.0...v0.6.0) (2027-01-01)
 
 
