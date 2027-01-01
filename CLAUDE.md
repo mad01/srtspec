@@ -47,11 +47,12 @@ srtspec/
 ## Build / install / test
 
 ```bash
-make check    # build, test and lint: the gate
+make check    # build, test, lint and llms: the gate
 make build    # ./srtspec (build metadata via ldflags, from buildinfo.mk)
 make install  # build + cp to ~/code/bin/srtspec + codesign
 make test     # make test-recipes, then go test ./...
 make lint     # golangci-lint run ./...
+make llms     # check the links in llms.txt
 ```
 
 A change is done when `make check` passes after the last edit. Report its last lines and its exit code.
